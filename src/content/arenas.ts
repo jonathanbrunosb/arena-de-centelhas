@@ -1,4 +1,4 @@
-import { parseArena, type ArenaGrid } from '../core/grid';
+import { parseArena, rotateMapText, type ArenaGrid } from '../core/grid';
 import { RULES } from '../core/rules';
 import coliseuMap from './maps/coliseu.txt?raw';
 import ilhaMap from './maps/ilha.txt?raw';
@@ -69,13 +69,29 @@ export function arenaById (id: string): ArenaDef
 
 const cache = new Map<string, ArenaGrid>();
 
-export function arenaGrid (id: string): ArenaGrid
+/**
+ * Grade da arena. `vertical` devolve a versão girada 90° (11 × 15), usada quando a
+ * área de jogo é mais alta que larga (celular e tablet em pé).
+ */
+export function arenaGrid (id: string, vertical = false): ArenaGrid
 {
-    let g = cache.get(id);
+    const key = `${id}:${vertical ? 'v' : 'h'}`;
+    let g = cache.get(key);
     if (!g)
     {
-        g = parseArena(arenaById(id).map, { cols: RULES.cols, rows: RULES.rows });
-        cache.set(id, g);
+        const map = arenaById(id).map;
+        g = vertical
+            ? parseArena(rotateMapText(map), { cols: RULES.rows, rows: RULES.cols })
+            : parseArena(map, { cols: RULES.cols, rows: RULES.rows });
+        cache.set(key, g);
     }
     return g;
+}
+
+/** Escolhe a orientação que dá casas maiores numa área de w × h pixels. */
+export function prefersVertical (w: number, h: number): boolean
+{
+    const across = Math.min(w / RULES.cols, h / RULES.rows);
+    const upright = Math.min(w / RULES.rows, h / RULES.cols);
+    return upright > across * 1.05;
 }

@@ -213,7 +213,8 @@ h1 {
 }
 #arena-wrap { grid-area: arena; position: relative; min-width: 0; min-height: 0; }
 #arena-host { position: absolute; inset: 0; outline: none; }
-#arena-host canvas { display: block; }
+/* O canvas cobre toda a área da arena; a resolução interna acompanha (createGame.fitCanvas). */
+#arena-host canvas { display: block; width: 100% !important; height: 100% !important; }
 
 #hint { margin: 0; padding: 4px 10px 6px; text-align: center; font-size: 0.85rem; color: var(--muted); }
 

@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { DIFFICULTIES, type Difficulty } from '../core/bot';
 import type { MatchEvent, MatchResult } from '../core/match';
-import { ARENAS, arenaById, arenaGrid } from '../content/arenas';
+import { ARENAS, arenaById, arenaGrid, prefersVertical } from '../content/arenas';
 import { CHARACTERS, SLOT_STYLES, characterById } from '../content/characters';
 import { BASE_URL } from '../game/assets';
 import { Sfx } from './audio';
@@ -36,6 +36,7 @@ export class App
     private readonly input = new InputHub();
     private readonly sfx = new Sfx();
     private game: Phaser.Game | null = null;
+    private fitCanvas: ((game: Phaser.Game, parent: HTMLElement) => void) | null = null;
     private gameReady: Promise<void> | null = null;
     private session: Session | null = null;
     private config: MatchConfig = load('config', DEFAULT_CONFIG);
@@ -195,6 +196,7 @@ export class App
     {
         // Áudio só depois de uma interação (Safari/Chrome móveis).
         const unlock = () => this.sfx.unlock();
+        const refreshArena = () => { if (this.game && this.fitCanvas) this.fitCanvas(this.game, $('#arena-host')); };
         window.addEventListener('pointerdown', unlock, { capture: true });
         // Notebook com tela sensível ao toque: mostra os controles no primeiro toque.
         window.addEventListener('pointerdown', (e) =>
@@ -202,7 +204,7 @@ export class App
             if (e.pointerType !== 'touch' || document.documentElement.classList.contains('touch')) return;
             document.documentElement.classList.add('touch');
             this.renderHint();
-            this.game?.scale.refresh();
+            refreshArena();
         }, { capture: true });
         window.addEventListener('keydown', unlock, { capture: true });
 
@@ -277,7 +279,7 @@ export class App
         });
         window.addEventListener('pagehide', () => this.pause('Você saiu da página.'));
 
-        const refresh = () => this.game?.scale.refresh();
+        const refresh = refreshArena;
         window.addEventListener('resize', refresh);
         window.addEventListener('orientationchange', () => { this.input.clear(); setTimeout(refresh, 250); });
         if ('ResizeObserver' in window) new ResizeObserver(refresh).observe($('#arena-wrap'));
@@ -305,7 +307,8 @@ export class App
     {
         if (!this.game)
         {
-            const { createGame } = await import('../game/createGame');
+            const { createGame, fitCanvas } = await import('../game/createGame');
+            this.fitCanvas = fitCanvas;
             this.game = createGame($('#arena-host'));
             const game = this.game;
             this.gameReady = new Promise((resolve) =>
@@ -341,7 +344,9 @@ export class App
         this.phase = 'countdown';
 
         const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
-        const session = new Session(this.config, this.input, seed);
+        // Arena em pé (11 × 15) quando a área de jogo é mais alta que larga.
+        const area = $('#arena-wrap').getBoundingClientRect();
+        const session = new Session(this.config, this.input, seed, prefersVertical(area.width, area.height));
         session.speed = this.speed;
         session.onEvents = (ev) => this.onEvents(ev);
         this.session = session;
@@ -356,7 +361,7 @@ export class App
         game.scene.stop('arena');
         game.scene.start('arena', { session });
         game.resume();
-        requestAnimationFrame(() => game.scale.refresh());
+        requestAnimationFrame(() => this.fitCanvas?.(game, $('#arena-host')));
 
         this.banner('Prepare-se!', this.touch ? 'Direcional move · botão da esfera solta' : 'Solte a esfera e fuja do raio');
         this.later(1100, () =>

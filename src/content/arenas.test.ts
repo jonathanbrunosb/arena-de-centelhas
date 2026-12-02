@@ -5,7 +5,7 @@ import { idx, isWalkable, tileAt, type ArenaGrid } from '../core/grid';
 import { RULES, msPerTile } from '../core/rules';
 import { createRunner } from '../core/runner';
 import { DIRS, DIR_VEC, type Cell } from '../core/types';
-import { ARENAS, arenaGrid } from './arenas';
+import { ARENAS, arenaGrid, prefersVertical } from './arenas';
 import { CHARACTERS } from './characters';
 
 function neighbors (c: Cell): Cell[]
@@ -33,14 +33,14 @@ function bfs (g: ArenaGrid, from: Cell, passable: (c: Cell) => boolean): Map<num
     return dist;
 }
 
-describe.each(ARENAS.map((a) => [a.id]))('arena %s', (id) =>
+describe.each(ARENAS.flatMap((a) => [[a.id, false], [a.id, true]] as const))('arena %s (em pé: %s)', (id, vertical) =>
 {
-    const g = arenaGrid(id);
+    const g = arenaGrid(id, vertical);
 
-    it(`tem ${RULES.cols}×${RULES.rows}, moldura fechada e quatro inícios em piso`, () =>
+    it('tem o tamanho certo, moldura fechada e quatro inícios em piso', () =>
     {
-        expect(g.cols).toBe(RULES.cols);
-        expect(g.rows).toBe(RULES.rows);
+        expect(g.cols).toBe(vertical ? RULES.rows : RULES.cols);
+        expect(g.rows).toBe(vertical ? RULES.cols : RULES.rows);
         for (let x = 0; x < g.cols; x++)
         {
             expect(tileAt(g, x, 0)).toBe('wall');
@@ -183,5 +183,34 @@ describe('identidade das arenas', () =>
         };
         const ids = ['ilha', 'platos', 'templo', 'coliseu'];
         expect(new Set(ids.map(profile)).size).toBe(ids.length);
+    });
+});
+
+describe('arena em pé', () =>
+{
+    it('é o mesmo mapa girado 90°: mesma quantidade de cada tipo de casa', () =>
+    {
+        for (const a of ARENAS)
+        {
+            const count = (vertical: boolean) => ['floor', 'wall', 'block', 'water']
+                .map((k) => arenaGrid(a.id, vertical).tiles.filter((t) => t === k).length).join('/');
+            expect(count(true)).toBe(count(false));
+            const h = arenaGrid(a.id);
+            const v = arenaGrid(a.id, true);
+            // Casa (x, y) da horizontal vai para (rows - 1 - y, x) na vertical.
+            for (let y = 0; y < h.rows; y++)
+            {
+                for (let x = 0; x < h.cols; x++) expect(tileAt(v, h.rows - 1 - y, x)).toBe(tileAt(h, x, y));
+            }
+        }
+    });
+
+    it('escolhe a vertical só quando ela dá casas maiores', () =>
+    {
+        expect(prefersVertical(390, 530)).toBe(true);   // celular em pé
+        expect(prefersVertical(688, 852)).toBe(true);   // tablet em pé
+        expect(prefersVertical(798, 652)).toBe(false);  // tablet deitado
+        expect(prefersVertical(1366, 571)).toBe(false); // notebook
+        expect(prefersVertical(366, 356)).toBe(false);  // área quase quadrada
     });
 });

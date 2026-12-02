@@ -81,6 +81,25 @@ export function parseArena (text: string, expected?: { cols: number; rows: numbe
     return { cols, rows, tiles, glyphs, spawns };
 }
 
+/**
+ * Gira a matriz de texto 90° no sentido horário (15 × 11 → 11 × 15). Usado para a
+ * versão vertical da arena em telas em pé: mesmas rotas, mesmas regras.
+ */
+export function rotateMapText (text: string): string
+{
+    const lines = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 0 && !l.startsWith(';'));
+    const rows = lines.length;
+    const cols = lines[0]?.length ?? 0;
+    const out: string[] = [];
+    for (let x = 0; x < cols; x++)
+    {
+        let row = '';
+        for (let y = rows - 1; y >= 0; y--) row += lines[y][x];
+        out.push(row);
+    }
+    return out.join('\n');
+}
+
 export function cloneGrid (g: ArenaGrid): ArenaGrid
 {
     return { ...g, tiles: g.tiles.slice(), glyphs: g.glyphs.slice(), spawns: g.spawns.map((c) => ({ ...c })) };

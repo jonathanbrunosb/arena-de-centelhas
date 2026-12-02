@@ -60,9 +60,11 @@ alterna os quadros e pulsa cada vez mais rápido conforme o pavio acaba.
 
 ## Arena — `public/assets/arenas/<id>.png`
 
-7 quadros de 64 × 64 px (448 × 64), exibidos em 16 unidades por casa: `0` piso A ·
+8 quadros de 64 × 64 px (512 × 64), exibidos em 16 unidades por casa: `0` piso A ·
 `1` piso B · `2` parede (rocha/coluna) · `3` bloco destrutível (caixote) · `4` água A ·
-`5` água B · `6` piso especial (casas `=`: ponte nos Platôs, ringue no Torneio).
+`5` água B · `6` piso especial (casas `=`: ponte nos Platôs, ringue no Torneio) ·
+`7` entorno (mar, floresta, gramado), repetido de forma espelhada em volta da arena para
+preencher a tela.
 
 Os quadros são recortes de uma casa das vistas de cima. Para o piso emendar sem costura,
 a caixa vai de uma linha do rejunte à seguinte (a grade das ilustrações nem sempre é

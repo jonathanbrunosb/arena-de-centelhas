@@ -42,6 +42,19 @@ async function open (browser, profile, ctxOpts, query = '')
     return { ctx, page, errors, bad, loaded, profile };
 }
 
+/** O canvas precisa cobrir toda a área reservada à arena (nenhuma faixa vazia). */
+async function checkFill (t, label)
+{
+    const r = await t.page.evaluate(() =>
+    {
+        const c = document.querySelector('#arena-host canvas').getBoundingClientRect();
+        const w = document.querySelector('#arena-wrap').getBoundingClientRect();
+        return { c: [c.left, c.top, c.width, c.height].map(Math.round), w: [w.left, w.top, w.width, w.height].map(Math.round) };
+    });
+    const ok = r.c.every((v, i) => Math.abs(v - r.w[i]) <= 1);
+    record(t.profile, `arena ocupa toda a área (${label})`, ok, JSON.stringify(r));
+}
+
 async function checkAssets (t)
 {
     const pngs = [...t.loaded].filter((u) => u.endsWith('.png'));
@@ -76,6 +89,7 @@ async function desktop (browser)
     });
     const fits = layout.c[1] >= layout.hud - 1 && layout.c[1] + layout.c[3] <= layout.vh && layout.hintBottom <= layout.vh && layout.sw <= layout.vw;
     record(t.profile, 'arena, placar e ações cabem na tela', fits, JSON.stringify(layout));
+    await checkFill(t, 'notebook');
     await page.screenshot({ path: path.join(OUT, 'notebook-partida.png') });
 
     // Movimento + esfera (WASD + Espaço).
@@ -219,13 +233,15 @@ async function mobile (browser, name, device)
     const armMin = Math.min(geo.pad.w / 3, geo.bomb.w, geo.pause.w);
     record(t.profile, 'alvos de toque ≥ 48 px', armMin >= 48, `menor: ${armMin.toFixed(1)}`);
     record(t.profile, 'sem rolagem da página', geo.sw <= geo.vw && geo.sh <= geo.vh);
+    await checkFill(t, 'retrato');
     await page.screenshot({ path: path.join(OUT, `${name.replace(/\W+/g, '-')}-retrato.png`) });
 
     // Dois dedos: segura direita no direcional e toca a esfera com o outro polegar.
     const pad = await center(page, '#pad');
     const bomb = await center(page, '#bomb-btn');
     const s0 = await snap(page);
-    const hold = { x: pad.x + pad.w * 0.35, y: pad.y, id: 1 };
+    // Para baixo: livre no início do jogador 1 nas duas orientações da arena.
+    const hold = { x: pad.x, y: pad.y + pad.w * 0.35, id: 1 };
     await touchAt(cdp, 'touchStart', [hold]);
     await sleep(320);
     await touchAt(cdp, 'touchStart', [hold, { x: bomb.x, y: bomb.y, id: 2 }]);
@@ -236,13 +252,13 @@ async function mobile (browser, name, device)
     await sleep(350);
     const s2 = await snap(page);
     // A direção continua acionada no direcional (independe de bots fecharem o caminho).
-    const stillHeld = await page.$eval('#pad .pad-arm.right', (e) => e.classList.contains('on'));
+    const stillHeld = await page.$eval('#pad .pad-arm.down', (e) => e.classList.contains('on'));
     await touchAt(cdp, 'touchEnd', []);
     const f0 = s0.fighters[0]; const f1 = s1.fighters[0]; const f2 = s2.fighters[0];
-    record(t.profile, 'segurar direção move', f1.x !== f0.x || f1.tx !== f0.tx, `${f0.x}→${f1.x}`);
+    record(t.profile, 'segurar direção move', f1.y !== f0.y || f1.ty !== f0.ty, `${f0.y}→${f1.y}`);
     record(t.profile, 'segundo dedo solta a esfera sem soltar a direção', s1.bombs >= 1);
     record(t.profile, 'soltar um dedo preserva o outro (direção segue acionada)', stillHeld,
-        `direita acionada: ${stillHeld}; ${f1.x},${f1.tx} → ${f2.x},${f2.tx}`);
+        `baixo acionado: ${stillHeld}; ${f1.x},${f1.tx} → ${f2.x},${f2.tx}`);
 
     // Rotação durante a partida.
     const before = await snap(page);
@@ -263,6 +279,7 @@ async function mobile (browser, name, device)
     const kept = after.phase === before.phase || after.phase === 'paused';
     record(t.profile, 'rotação preserva tempo, placar e posições', kept && after.timeLeftMs <= before.timeLeftMs && after.timeLeftMs > before.timeLeftMs - 2000 && after.fighters.length === 4,
         `tempo ${before.timeLeftMs}→${after.timeLeftMs}`);
+    await checkFill(t, 'paisagem');
     await page.screenshot({ path: path.join(OUT, `${name.replace(/\W+/g, '-')}-paisagem.png`) });
 
     // Toque interrompido (troca de app): limpa comandos e pausa.

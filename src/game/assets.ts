@@ -25,7 +25,7 @@ export const arenaKey = (id: string) => `arena:${id}`;
 export const FX_KEY = 'fx';
 
 export const FX = { orbA: 0, orbB: 1, flameCenter: 2, flameArm: 3, flameTip: 4, shadow: 5, mark: 6, spark: 7 } as const;
-export const ARENA_FRAME = { floorA: 0, floorB: 1, wall: 2, block: 3, waterA: 4, waterB: 5, bridge: 6 } as const;
+export const ARENA_FRAME = { floorA: 0, floorB: 1, wall: 2, block: 3, waterA: 4, waterB: 5, bridge: 6, outside: 7 } as const;
 /** Tiles das arenas em alta definição: 64 px por casa, exibidos em 16 unidades (1/ZOOM). */
 export const ARENA_TILE_PX = TILE * ZOOM;
 
@@ -36,7 +36,7 @@ export function sheetSpecs (): SheetSpec[]
     return [
         ...CHARACTERS.map((c) => ({ key: fighterKey(c.id), url: `fighters/${c.id}.png`, w: FIGHTER_FRAME_W, h: FIGHTER_FRAME_H, frames: 10, color: c.color })),
         { key: BOMB_KEY, url: 'bomb.png', w: BOMB_FRAME, h: BOMB_FRAME, frames: 2, color: '#ff8a1f' },
-        ...ARENAS.map((a) => ({ key: arenaKey(a.id), url: `arenas/${a.id}.png`, w: ARENA_TILE_PX, h: ARENA_TILE_PX, frames: 7, color: a.backdrop })),
+        ...ARENAS.map((a) => ({ key: arenaKey(a.id), url: `arenas/${a.id}.png`, w: ARENA_TILE_PX, h: ARENA_TILE_PX, frames: 8, color: a.backdrop })),
         { key: FX_KEY, url: 'fx.png', w: TILE, h: TILE, frames: 8, color: '#ffd23f' },
     ];
 }

@@ -4,7 +4,10 @@ Legenda do tipo: **A** = teste automatizado (Node/Vitest) · **N** = navegador r
 automatizado (Chromium headless via Playwright) · **E** = celular **emulado** no Chromium
 (viewport, toque e multitoque via CDP) · **R** = aparelho real.
 
-## Automatizados (Vitest) — 59/59 aprovados
+## Automatizados (Vitest) — 81/81 aprovados
+
+Inclui as quatro arenas também na versão em pé (11 × 15), a equivalência casa a casa entre as
+duas orientações e a escolha automática da orientação.
 
 Versão com os lutadores Ivo, Nacre, Vesper e Momo e a nova esfera: arena em zoom 4, sprites em
 alta definição; todas as baterias abaixo foram repetidas sem falhas e sem arte ausente.
@@ -33,7 +36,7 @@ Simulação de 30 rodadas só com bots (nível Atentos) por arena:
 
 Também: `npm ci`, `npm run typecheck` e `npm run build` sem erros.
 
-## Navegador — `dist/` servido em `/arena-de-centelhas/` — 54/54 aprovados (inclui tablet Android emulado, retrato e paisagem)
+## Navegador — `dist/` servido em `/arena-de-centelhas/` — 61/61 aprovados (inclui tablet Android emulado, retrato e paisagem, e a verificação de que a arena ocupa toda a área, sem faixas)
 
 | Perfil | Navegador | Tela (CSS px) | Tipo | Resultado |
 |---|---|---|---|---|

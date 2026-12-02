@@ -90,8 +90,12 @@ export class ArenaScene extends Phaser.Scene
         const s = this.session.state;
         const g = s.grid;
         const tiles = arenaKey(this.session.config.arena);
-        // Mundo em unidades de 16 px por casa; a câmera amplia 4× (lutadores em alta definição).
-        this.cameras.main.setZoom(ZOOM).centerOn((g.cols * TILE) / 2, (g.rows * TILE) / 2);
+        // Entorno do cenário cobrindo toda a tela em volta da arena (sem faixas vazias).
+        this.addSurroundings(tiles, g.cols, g.rows);
+        // Enquadramento: maior tamanho inteiro de casa que cabe na área; refeito a cada redimensionamento.
+        this.fitCamera();
+        this.scale.on(Phaser.Scale.Events.RESIZE, this.fitCamera, this);
+        this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, this.fitCamera, this));
 
         for (let y = 0; y < g.rows; y++)
         {
@@ -112,7 +116,9 @@ export class ArenaScene extends Phaser.Scene
                     .some(([dx, dy]) => g.glyphs[idx(g, x + dx, y + dy)] === '=' && tileAt(g, x + dx, y + dy) === 'floor');
                 if (glyph === '=' || nearPath)
                 {
-                    this.add.image(px, py, tiles, ARENA_FRAME.bridge).setOrigin(0).setScale(1 / ZOOM).setDepth(0);
+                    // Na arena em pé, a ponte/passarela gira junto com o mapa.
+                    this.add.image(px + TILE / 2, py + TILE / 2, tiles, ARENA_FRAME.bridge).setScale(1 / ZOOM)
+                        .setAngle(this.session.vertical ? 90 : 0).setDepth(0);
                     continue;
                 }
                 const alt = (x * 7 + y * 13) % 5 === 0;
@@ -148,6 +154,51 @@ export class ArenaScene extends Phaser.Scene
 
         this.syncAll();
         this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.session.onEvents = null; });
+    }
+
+    /**
+     * Câmera: casa com tamanho inteiro de pixels (sem frestas entre tiles), o maior que
+     * caiba na área; a grade 15 × 11 fica centralizada e o entorno preenche o resto.
+     */
+    fitCamera (): void
+    {
+        const g = this.session.state.grid;
+        const cam = this.cameras.main;
+        const w = this.scale.width;
+        const h = this.scale.height;
+        cam.setSize(w, h);
+        const tilePx = Math.max(4, Math.floor(Math.min(w / g.cols, h / g.rows)));
+        cam.setZoom(tilePx / TILE).centerOn((g.cols * TILE) / 2, (g.rows * TILE) / 2);
+    }
+
+    /** Textura do entorno espelhada 2 × 2 (emenda sem costura) repetida em volta da arena. */
+    private addSurroundings (tiles: string, cols: number, rows: number): void
+    {
+        const key = `${tiles}:entorno`;
+        if (!this.textures.exists(key))
+        {
+            const frame = this.textures.getFrame(tiles, ARENA_FRAME.outside);
+            const src = frame?.source.image as CanvasImageSource | undefined;
+            const n = frame ? frame.cutWidth : TILE * ZOOM;
+            const canvas = document.createElement('canvas');
+            canvas.width = n * 2;
+            canvas.height = n * 2;
+            const ctx = canvas.getContext('2d')!;
+            for (const [fx, fy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]])
+            {
+                ctx.save();
+                ctx.translate(fx < 0 ? n * 2 : 0, fy < 0 ? n * 2 : 0);
+                ctx.scale(fx, fy);
+                if (src && frame) ctx.drawImage(src, frame.cutX, frame.cutY, n, n, 0, 0, n, n);
+                else { ctx.fillStyle = '#1f3a5a'; ctx.fillRect(0, 0, n, n); }
+                ctx.restore();
+            }
+            this.textures.addCanvas(key, canvas);
+        }
+        // Margem par de casas (o padrão espelhado repete a cada 2 casas e casa com a grade).
+        const m = 40;
+        this.add.tileSprite(-m * TILE, -m * TILE, (cols + 2 * m) * TILE * ZOOM, (rows + 2 * m) * TILE * ZOOM, key)
+            .setOrigin(0).setScale(1 / ZOOM).setDepth(-1);
     }
 
     update (_time: number, delta: number): void

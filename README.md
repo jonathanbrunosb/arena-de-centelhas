@@ -19,6 +19,15 @@ sem conta, sem servidor e sem serviços pagos. Os bots são algoritmos locais.
 - Último de pé vence. Se ninguém sobrar, ou se o tempo acabar com mais de um de pé, é empate.
 - No solo, a rodada termina quando você cai, para a revanche ser imediata.
 
+### Tela
+
+A arena se adapta ao aparelho: o canvas ocupa toda a área de jogo e a grade aparece no
+maior tamanho possível. Em telas em pé (celular, tablet na vertical) a arena gira 90° e
+vira 11 × 15 (mesmo mapa, mesmas rotas); deitada ou no computador, 15 × 11. O espaço que
+sobra é preenchido pelo entorno do cenário (mar, floresta, gramado), nunca por faixas.
+A orientação é escolhida no início de cada rodada; girar o aparelho no meio da partida
+reenquadra a arena sem perder nada.
+
 ### Controles
 
 | Dispositivo | Mover | Soltar esfera | Outros |
