@@ -571,8 +571,10 @@ export class App
             const st = SLOT_STYLES[f.slot];
             const who = f.kind === 'human' ? '' : ` <span class="who">bot</span>`;
             const name = f.kind === 'human' ? f.name : characterById(f.characterId).name;
+            // Em telas estreitas só o rosto (retrato + cor + símbolo) aparece; o nome fica no aria-label.
             return `<li class="chip${f.alive ? '' : ' out'}" style="--c:${st.color}" aria-label="${name}, ${st.label}${f.alive ? '' : ', fora'}">` +
-                `<span class="sym" aria-hidden="true">${st.glyph}</span>${name}${who}</li>`;
+                `<span class="face" aria-hidden="true"><img src="${BASE_URL}assets/fighters/${f.characterId}-retrato.png" alt="" /></span>` +
+                `<span class="sym" aria-hidden="true">${st.glyph}</span><span class="nm">${name}</span>${who}</li>`;
         }).join('');
         this.renderTimer();
     }

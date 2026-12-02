@@ -55,6 +55,21 @@ async function checkFill (t, label)
     record(t.profile, `arena ocupa toda a área (${label})`, ok, JSON.stringify(r));
 }
 
+/** No celular, placar, cronômetro e botões ficam numa única linha. */
+async function checkHudRow (t, label)
+{
+    const r = await t.page.evaluate(() =>
+    {
+        const box = (e) => { const b = e.getBoundingClientRect(); return { t: Math.round(b.top), b: Math.round(b.bottom), r: Math.round(b.right) }; };
+        const items = [...document.querySelectorAll('#hud-players .chip, #hud-timer, #btn-mute, #btn-pause')].map(box);
+        return { items, hud: Math.round(document.querySelector('#hud').getBoundingClientRect().height), vw: innerWidth };
+    });
+    const mid = (i) => (i.t + i.b) / 2;
+    const m0 = mid(r.items[0]);
+    const oneRow = r.items.every((i) => Math.abs(mid(i) - m0) < 14) && r.items.every((i) => i.r <= r.vw);
+    record(t.profile, `placar e cronômetro numa linha (${label})`, oneRow && r.hud <= 64, `altura ${r.hud}px`);
+}
+
 async function checkAssets (t)
 {
     const pngs = [...t.loaded].filter((u) => u.endsWith('.png'));
@@ -234,6 +249,7 @@ async function mobile (browser, name, device)
     record(t.profile, 'alvos de toque ≥ 48 px', armMin >= 48, `menor: ${armMin.toFixed(1)}`);
     record(t.profile, 'sem rolagem da página', geo.sw <= geo.vw && geo.sh <= geo.vh);
     await checkFill(t, 'retrato');
+    await checkHudRow(t, 'retrato');
     await page.screenshot({ path: path.join(OUT, `${name.replace(/\W+/g, '-')}-retrato.png`) });
 
     // Dois dedos: segura direita no direcional e toca a esfera com o outro polegar.
@@ -312,6 +328,7 @@ async function mobile (browser, name, device)
         await localTwo(browser);
         await mobile(browser, 'iPhone 13 (emulado)', devices['iPhone 13']);
         await mobile(browser, 'Pixel 7 (emulado)', devices['Pixel 7']);
+        await mobile(browser, 'Android estreito 320 px (emulado)', devices['Galaxy S9+']);
         await mobile(browser, 'Tablet Android (emulado)', devices['Galaxy Tab S4']);
     }
     catch (e)

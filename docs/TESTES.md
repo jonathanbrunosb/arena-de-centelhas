@@ -36,7 +36,7 @@ Simulação de 30 rodadas só com bots (nível Atentos) por arena:
 
 Também: `npm ci`, `npm run typecheck` e `npm run build` sem erros.
 
-## Navegador — `dist/` servido em `/arena-de-centelhas/` — 61/61 aprovados (inclui tablet Android emulado, retrato e paisagem, e a verificação de que a arena ocupa toda a área, sem faixas)
+## Navegador — `dist/` servido em `/arena-de-centelhas/` — 79/79 aprovados (inclui tablet Android e Android de 320 px emulados, retrato e paisagem, a verificação de que a arena ocupa toda a área e de que placar e cronômetro ficam numa linha só no celular)
 
 | Perfil | Navegador | Tela (CSS px) | Tipo | Resultado |
 |---|---|---|---|---|

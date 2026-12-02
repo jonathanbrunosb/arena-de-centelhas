@@ -202,6 +202,7 @@ h1 {
 }
 .chip .sym { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--c); color: #14101e; font-size: 0.75rem; }
 .chip.out { opacity: 0.45; text-decoration: line-through; }
+.chip .face { display: none; }
 .chip .who { font-weight: 500; color: var(--muted); font-size: 0.72rem; }
 
 #stage {
@@ -360,6 +361,47 @@ html.touch #bomb-btn { grid-area: bomb; justify-self: end; align-self: center; }
     .options.chars { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .chip .who { display: none; }
 }
+
+/* Celular: placar, cronômetro e botões numa linha só; cada lutador vira um rosto. */
+@media (max-width: 600px) {
+    #hud { flex-wrap: nowrap; gap: 6px; padding: 6px 8px; }
+    #hud-players { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; gap: 4px; }
+    #hud-timer { font-size: 1.3rem; min-width: 3.2ch; }
+    .chip { position: relative; padding: 0; border: 0; background: none; gap: 0; }
+    .chip .nm, .chip .who { display: none; }
+    .chip .face {
+        display: block;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        border: 3px solid var(--c);
+        background: var(--bg2);
+        overflow: hidden;
+    }
+    .chip .face img { width: 100%; height: 160%; object-fit: cover; object-position: center top; display: block; }
+    .chip .sym { position: absolute; right: -3px; bottom: -3px; width: 16px; height: 16px; font-size: 0.55rem; box-shadow: 0 0 0 2px var(--bg); }
+    .chip.out { text-decoration: none; }
+    .chip.out .face { filter: grayscale(1); }
+    .chip.out::after {
+        content: '✖';
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        color: var(--danger);
+        font-size: 1.2rem;
+        font-weight: 900;
+        text-shadow: 0 0 3px #000;
+    }
+}
+/* Telas muito estreitas (320–359 px): rostos e cronômetro menores; botões mantêm 48 px. */
+@media (max-width: 359px) {
+    #hud { gap: 4px; padding: 6px; }
+    #hud-players { gap: 2px; }
+    .chip .face { width: 30px; height: 30px; border-width: 2px; }
+    #hud-timer { font-size: 1.1rem; min-width: 3ch; }
+}
+
 
 html.coarse-only .desktop-only { display: none; }
 
