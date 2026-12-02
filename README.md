@@ -12,6 +12,10 @@ sem conta, sem servidor e sem serviços pagos. Os bots são algoritmos locais.
 - Ou toque em **⚡ Desafio do dia**: a mesma partida para todos no dia (arena, nível dos bots, itens e
   decisões dos bots vêm de uma semente da data local). O jogo guarda tentativas e melhor tempo; a revanche
   repete o desafio. O link `?desafio=AAAA-MM-DD` abre o jogo com o desafio em destaque.
+- Ou toque em **🪜 Escada de dificuldade**: nove degraus no solo, de 1 bot Calmo até 3 bots Afiados,
+  passando pelas quatro arenas. Vencer o degrau mais alto liberado libera o próximo (o botão do resultado
+  vira **Próximo degrau**); perder deixa você tentar de novo. Progresso e melhor tempo por degrau ficam
+  no aparelho. A montagem livre continua com todos os níveis abertos.
 - **Compartilhar resultado** (depois de vencer ou em qualquer tentativa do desafio): usa o compartilhamento
   do celular ou copia um texto curto com tempo, derrubadas, itens, ordem de queda e o link. Não envia nada
   a servidor nenhum.
@@ -194,9 +198,9 @@ testes continuam iguais e o Phaser pode usar o JSON só para decoração.
   câmera inclinada; o jogo hoje usa a vista de cima.
 - Arte inspirada em franquias só entra com autorização do titular (veja `CREDITS.md`).
 - Itens e morte súbita: prontos (0.2.0). Desafio do dia, compartilhar, modo atração e câmera lenta
-  final: prontos (0.3.0). Vingança dos eliminados na dupla: pronta (0.4.0). Controle (gamepad): pronto (0.5.0). Melhor de 3/5: pronta (0.6.0).
+  final: prontos (0.3.0). Vingança dos eliminados na dupla: pronta (0.4.0). Controle (gamepad): pronto (0.5.0). Melhor de 3/5: pronta (0.6.0). Escada de dificuldade: pronta (0.7.0).
 - Próximas oportunidades, priorizadas com dados: `docs/INSPECAO-JOGABILIDADE.md`
-  (escada de dificuldade, voltar à arena pela vingança).
+  (voltar à arena pela vingança, tutorial na primeira rodada, música).
 
 ## Arte, direitos e referências
 

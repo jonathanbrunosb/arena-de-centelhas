@@ -1,3 +1,18 @@
+# Relatório de testes — versão 0.7.0 (02/12/2026)
+
+Escada de dificuldade.
+
+- **Automatizados (Vitest): 124/124** — +5: nove degraus em dificuldade crescente e todas as arenas;
+  vencer o degrau mais alto libera o seguinte e perder não muda nada; repetir degrau antigo não pula
+  degraus e melhora o tempo; último degrau completa a escada uma vez só; progresso salvo inválido é corrigido.
+- **Navegador: 121/121** — +6 no perfil *escada* (degrau 1 e barra na tela inicial, degrau 1 contra 1 bot
+  Calmo, resultado com o degrau e "Tentar de novo", botão joga o degrau certo, progresso salvo mostra o
+  degrau 9, 0 erros). Tela inicial com os três botões cabe sem rolagem no iPhone 13 e em 320 × 568.
+- **Limite:** o navegador automatizado não consegue vencer uma rodada como humano; o caminho de vitória
+  ("Próximo degrau", degrau liberado) está coberto pelos testes automatizados da escada.
+
+---
+
 # Relatório de testes — versão 0.6.0 (02/12/2026)
 
 Série melhor de 3/5.

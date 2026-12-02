@@ -320,6 +320,48 @@ async function mobile (browser, name, device)
 }
 
 
+/** Escada de dificuldade: botão na tela inicial, degrau em jogo, derrota mantém o degrau, progresso salvo. */
+async function ladder (browser)
+{
+    const t = await open(browser, 'escada', { viewport: { width: 1366, height: 768 } });
+    const { page } = t;
+    const info = await page.textContent('#ladder-info');
+    const status = await page.textContent('#ladder-status');
+    record(t.profile, 'tela inicial mostra o degrau 1 e a barra de progresso', /Degrau 1 de 9 · 1 bot calmo/.test(info) && /▱{9} · 0 de 9 vencidos/.test(status), `${info} | ${status}`);
+    await page.screenshot({ path: path.join(OUT, 'escada-inicio.png') });
+
+    await page.click('#btn-ladder');
+    await page.waitForSelector('#banner:not([hidden])');
+    const banner = await page.textContent('#banner');
+    const s0 = await waitFor(page, (x) => x.phase === 'playing');
+    record(t.profile, 'degrau 1: você contra 1 bot calmo', /Degrau 1 de 9/.test(banner) && s0.fighters.length === 2 && s0.ladder && s0.ladder.at === 0, banner);
+
+    // Parado, você cai: o degrau não avança e o botão vira "Tentar de novo".
+    await page.evaluate(() => window.__arena.setSpeed(12));
+    await waitFor(page, (x) => x.phase === 'over', 120000, 50);
+    await page.waitForSelector('#ov-result:not([hidden])');
+    await sleep(700);
+    const end = await snap(page);
+    const won = end.result.kind === 'win' && end.result.winnerId === 0;
+    const line = await page.textContent('#result-streak');
+    const btn = await page.textContent('#btn-rematch');
+    record(t.profile, 'resultado da escada mostra o degrau e o próximo passo', won
+        ? /Degrau 1 vencido/.test(line) && btn === 'Próximo degrau' && end.ladder.unlocked === 1
+        : /Degrau 1 de 9 .* tente de novo/.test(line) && btn === 'Tentar de novo' && end.ladder.unlocked === 0, `${line} | ${btn}`);
+    await page.click('#btn-rematch');
+    const again = await waitFor(page, (x) => x.phase === 'countdown' || x.phase === 'playing');
+    record(t.profile, 'o botão principal joga o degrau certo', again.ladder && again.ladder.at === (won ? 1 : 0));
+
+    // Progresso salvo (8 degraus vencidos) aparece ao voltar à tela inicial.
+    await page.evaluate(() => localStorage.setItem('arena-centelhas:ladder', JSON.stringify({ unlocked: 8, best: [40000, 41000, 42000, 43000, 44000, 45000, 46000, 47000, null], completed: false })));
+    await page.reload({ waitUntil: 'load' });
+    const info2 = await page.textContent('#ladder-info');
+    const status2 = await page.textContent('#ladder-status');
+    record(t.profile, 'progresso salvo: degrau 9 liberado (3 bots afiados)', /Degrau 9 de 9 · 3 bots afiados/.test(info2) && /▰{8}▱ · 8 de 9 vencidos/.test(status2), `${info2} | ${status2}`);
+    record(t.profile, 'sem erros no console', t.errors.length === 0, t.errors.join(' | '));
+    await t.ctx.close();
+}
+
 /** Série melhor de 3: placar, mesmos bots, próxima rodada, nova série; rodada segue depois que você cai. */
 async function bestOfThree (browser)
 {
@@ -604,6 +646,7 @@ async function engagement (browser)
         await revenge(browser);
         await gamepad(browser);
         await bestOfThree(browser);
+        await ladder(browser);
         await mobile(browser, 'iPhone 13 (emulado)', devices['iPhone 13']);
         await mobile(browser, 'Pixel 7 (emulado)', devices['Pixel 7']);
         await mobile(browser, 'Android estreito 320 px (emulado)', devices['Galaxy S9+']);

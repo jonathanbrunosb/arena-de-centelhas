@@ -128,9 +128,24 @@ conta séries vencidas; o texto compartilhado inclui o placar da série.
 Por que importa: transforma a revanche avulsa em um objetivo de sessão (2–5 rodadas seguidas) e dá
 virada e rivalidade ao modo dupla. Indicador a acompanhar: rodadas por sessão.
 
+## 2g. Escada de dificuldade (0.7.0)
+
+Item 6 do backlog, com uma mudança deliberada: em vez de **travar** Atentos e Afiados na montagem livre
+(tiraria uma escolha que os jogadores já têm e conflita com o desafio do dia, que usa esses níveis), a
+escada é um **modo guiado** na tela inicial. Nove degraus (Calmos 1→3 bots, Atentos 1→3, Afiados 1→3),
+cada um numa arena, em ordem crescente de dificuldade. Vencer o degrau mais alto liberado libera o
+seguinte; repetir degraus antigos só melhora o tempo. Progresso, melhor tempo por degrau e "escada
+completa" ficam no aparelho (`src/app/ladder.ts`, puro e testado; progresso salvo inválido é corrigido).
+
+Por que importa: dá ao jogador solo um objetivo de médio prazo e uma curva de aprendizado guiada,
+sem tirar liberdade de quem já joga. Indicadores: % de jogadores que chegam ao degrau 4 (primeiro
+Atento) e ao 9, e taxa de abandono por degrau (onde a curva está íngreme demais).
+
+Desbloqueio de lutadores 5–8 continua no backlog: depende de arte nova.
+
 ## 3. Backlog priorizado (o que ainda falta)
 
-Itens 1, 2, 3 e 8 entregues na 0.3.0 (seção 2b) o item 4 na 0.4.0 (seção 2d) o item 7 na 0.5.0 (seção 2e) e o item 5 na 0.6.0 (seção 2f); a tabela fica como registro da priorização.
+Itens 1, 2, 3 e 8 entregues na 0.3.0 (seção 2b) o item 4 na 0.4.0 (seção 2d) o item 7 na 0.5.0 (seção 2e), o item 5 na 0.6.0 (seção 2f) e o item 6 na 0.7.0 (seção 2g); a tabela fica como registro da priorização.
 
 Pontuação ICE: Impacto × Confiança ÷ Esforço (1 a 5 cada). Esforço considera a base atual.
 

@@ -8,6 +8,7 @@ import { BASE_URL } from '../game/assets';
 import { Attract } from './attract';
 import { Sfx } from './audio';
 import { PadReader, rumble, type PadFrame } from './gamepad';
+import { LADDER, currentStep, ladderConfig, normalizeLadder, recordLadder, type LadderProgress, type LadderStep } from './ladder';
 import { createSeries, pips, recordSeriesRound, scoreLine, winsNeeded, type BestOf, type Series } from './series';
 import { InputHub } from './input';
 import { Session, botRange, type MatchConfig, type Mode } from './session';
@@ -65,6 +66,10 @@ export class App
     private readonly pads = new PadReader();
     /** Série melhor de 3/5 em andamento (null = rodada única ou desafio do dia). */
     private series: Series | null = null;
+    /** Escada: degrau em jogo (índice) e o próximo, se a última vitória liberou/permitiu avançar. */
+    private ladderAt: number | null = null;
+    private ladderNext: number | null = null;
+    private ladder: LadderProgress = normalizeLadder(load<Partial<LadderProgress> | null>('ladder', null));
     private fastForwarded = false;
     private padIndexes: number[] = [];
     private padRaf = 0;
@@ -107,6 +112,7 @@ export class App
         {
             this.renderTitleStats();
             this.renderDaily();
+            this.renderLadder();
             $('#btn-play').focus();
         }
         if (screen === 'setup')
@@ -255,9 +261,18 @@ export class App
             this.sfx.play('click');
             this.daily = dailyChallenge(dayKey(new Date()));
             this.series = null;
+            this.ladderAt = null;
             void this.startMatch();
         });
         $('#btn-share').addEventListener('click', () => void this.share());
+        $('#btn-ladder').addEventListener('click', () =>
+        {
+            this.sfx.play('click');
+            this.daily = null;
+            this.series = null;
+            this.ladderAt = currentStep(this.ladder);
+            void this.startMatch();
+        });
         $('#btn-back').addEventListener('click', () => this.show('title'));
 
         const form = $<HTMLFormElement>('#setup-form');
@@ -268,6 +283,7 @@ export class App
             this.config = this.readForm();
             this.daily = null;
             this.series = null;
+            this.ladderAt = null;
             save('config', this.config);
             this.sfx.play('click');
             void this.startMatch();
@@ -290,6 +306,7 @@ export class App
         {
             // Série decidida: "Nova série" zera o placar (e sorteia outros bots).
             if (this.series?.champion != null) this.series = null;
+            if (this.ladderAt !== null && this.ladderNext !== null) this.ladderAt = this.ladderNext;
             void this.startMatch();
         });
         $('#btn-change').addEventListener('click', () => this.quitToMenu('setup'));
@@ -555,7 +572,9 @@ export class App
         this.clearTimers();
         this.input.clear();
         this.input.enabled = false;
-        const config = this.daily ? dailyConfig(this.daily, this.config.p1) : this.config;
+        const step = this.ladderAt !== null ? LADDER[this.ladderAt] : null;
+        const config = this.daily ? dailyConfig(this.daily, this.config.p1) : step ? ladderConfig(step, this.config.p1) : this.config;
+        this.ladderNext = null;
         this.active = config;
         this.input.twoPlayers = config.mode === 'local';
         $('#ov-pause').hidden = true;
@@ -591,6 +610,7 @@ export class App
         requestAnimationFrame(() => this.fitCanvas?.(game, $('#arena-host')));
 
         if (this.daily) this.banner(`Desafio de ${dayLabel(this.daily.key)}`, `${arenaById(config.arena).name} · 3 bots ${DIFFICULTIES[config.bots].label.toLowerCase()}`);
+        else if (step) this.banner(`Degrau ${step.n} de ${LADDER.length}`, this.stepText(step));
         else if (this.series) this.banner(`Rodada ${this.series.played + 1} · melhor de ${this.series.bestOf}`, this.series.played === 0 ? `Vence quem levar ${winsNeeded(this.series.bestOf)} rodadas` : `Placar ${scoreLine(this.series)}`);
         else this.banner('Prepare-se!', this.touch ? 'Direcional move · botão da esfera solta' : 'Solte a esfera e fuja do raio');
         this.later(1100, () =>
@@ -642,6 +662,7 @@ export class App
         this.clearTimers();
         this.daily = null;
         this.series = null;
+        this.ladderAt = null;
         this.phase = 'idle';
         this.input.enabled = false;
         this.input.clear();
@@ -793,6 +814,7 @@ export class App
         this.renderSeries(session);
         this.sfx.play(sound);
         if (this.daily) this.renderDailyResult(result, session);
+        else if (this.ladderAt !== null) this.renderLadderResult(result, session);
         else this.renderStreak(result, session);
         this.prepareShare(result, session);
 
@@ -835,6 +857,48 @@ export class App
     }
 
     /** Solo: sequência de vitórias e recorde (guardados no aparelho). */
+    private stepText (st: LadderStep): string
+    {
+        const lvl = DIFFICULTIES[st.bots].label.toLowerCase();
+        return `${st.botCount} ${st.botCount === 1 ? `bot ${lvl.replace(/s$/, '')}` : `bots ${lvl}`} · ${arenaById(st.arena).name}`;
+    }
+
+    /** Escada: registra a tentativa, avisa o que foi liberado e ajusta o botão principal. */
+    private renderLadderResult (result: MatchResult, session: Session): void
+    {
+        const i = this.ladderAt!;
+        const st = LADDER[i];
+        const won = this.humanWon(result, session);
+        const rec = recordLadder(this.ladder, i, won, session.state.elapsedMs);
+        this.ladder = rec.progress;
+        save('ladder', this.ladder);
+        const el = $('#result-streak');
+        const best = this.ladder.best[i];
+        let line: string;
+        if (rec.justCompleted) line = `Escada completa! Você venceu os ${LADDER.length} degraus`;
+        else if (rec.advanced) line = `Degrau ${st.n} vencido! Liberado o degrau ${st.n + 1}: ${this.stepText(LADDER[i + 1])}`;
+        else if (won) line = `Degrau ${st.n} vencido em ${mmss(session.state.elapsedMs)}${best !== null && best < session.state.elapsedMs ? ` · melhor ${mmss(best)}` : ''}`;
+        else line = `Degrau ${st.n} de ${LADDER.length} · ${this.stepText(st)} · tente de novo`;
+        el.textContent = line;
+        el.classList.toggle('best', rec.advanced || rec.justCompleted);
+        el.hidden = false;
+        if (rec.justCompleted) this.sfx.play('record');
+        this.ladderNext = won && i < LADDER.length - 1 ? i + 1 : null;
+        $('#btn-rematch').textContent = this.ladderNext !== null ? 'Próximo degrau' : won ? 'Jogar de novo' : 'Tentar de novo';
+    }
+
+    /** Botão da escada na tela inicial: degrau atual e progresso. */
+    private renderLadder (): void
+    {
+        const i = currentStep(this.ladder);
+        const st = LADDER[i];
+        const done = this.ladder.best.filter((b) => b !== null).length;
+        const bar = LADDER.map((_, k) => (this.ladder.best[k] !== null ? '▰' : '▱')).join('');
+        $('#ladder-info').textContent = `Degrau ${st.n} de ${LADDER.length} · ${this.stepText(st)}`;
+        $('#ladder-status').textContent = this.ladder.completed ? `${bar} · 🏆 escada completa` : `${bar} · ${done} de ${LADDER.length} vencidos`;
+        $('#btn-ladder').setAttribute('aria-label', `Escada de dificuldade: degrau ${st.n} de ${LADDER.length}, ${this.stepText(st)}, ${done} vencidos`);
+    }
+
     /** Placar da série no resultado e texto do botão principal. */
     private renderSeries (session: Session): void
     {
@@ -927,6 +991,7 @@ export class App
             daily: this.daily && this.dailyRec ? { key: this.daily.key, attempt: this.dailyRec.attempts } : null,
             streak: !this.daily && session.config.mode === 'solo' ? this.stats.streak : 0,
             series: this.series?.champion != null ? `Série melhor de ${this.series.bestOf} · ${scoreLine(this.series)}` : null,
+            ladder: this.ladderAt !== null ? `Escada: degrau ${LADDER[this.ladderAt].n} de ${LADDER.length}` : null,
             order: order.map((f) => ({
                 slot: f.slot,
                 state: !f.alive ? 'out' as const : result.kind === 'win' && result.winnerId === f.id ? 'won' as const : 'standing' as const,
@@ -1111,6 +1176,7 @@ export class App
                     daily: this.daily?.key ?? null,
                     series: this.series ? { bestOf: this.series.bestOf, wins: this.series.wins, played: this.series.played, champion: this.series.champion } : null,
                     speed: this.session?.speed ?? null,
+                    ladder: this.ladderAt !== null ? { at: this.ladderAt, unlocked: this.ladder.unlocked, completed: this.ladder.completed } : null,
                     ghosts: s ? [...s.ghosts.values()].map((g) => ({ id: g.fighterId, cell: s.track[g.k], cooldownMs: g.cooldownMs })) : [],
                 };
             },

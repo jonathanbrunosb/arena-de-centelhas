@@ -16,6 +16,8 @@ export interface ShareInput {
     streak?: number;
     /** Série decidida: "Melhor de 3 · 2–1". */
     series?: string | null;
+    /** Escada: "Escada: degrau 4 de 9". */
+    ladder?: string | null;
     /** Ordem de queda, do vencedor (ou de quem ficou de pé) ao primeiro a cair. */
     order: { slot: number; state: 'won' | 'standing' | 'out' }[];
     url: string;
@@ -41,6 +43,7 @@ export function shareText (i: ShareInput): string
     if (i.kills > 0) extra.push(`${i.kills} derrubada${i.kills > 1 ? 's' : ''}`);
     if (i.items > 0) extra.push(`${i.items} ${i.items > 1 ? 'itens' : 'item'}`);
     if (i.series) extra.push(`🏅 ${i.series}`);
+    if (i.ladder) extra.push(`🪜 ${i.ladder}`);
     if (i.streak && i.streak > 1) extra.push(`🔥 ${i.streak} seguidas`);
     if (extra.length) lines.push(extra.join(' · '));
     const mark = { won: '🏆', standing: '✔', out: '✖' } as const;
