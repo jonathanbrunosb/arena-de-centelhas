@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <script src="assets/gsap.min.js"></script>
+    <link rel="stylesheet" href="assets/brand.css" />
+    <style>
+      /* Tela menor: o adesivo de QUIZ fica fixo de 1400 a 1700 px durante todo o story. */
+      #s4-phone { left: 300px; top: 540px; width: 480px; height: 853px; border-radius: 44px; }
+      #s4-phone video, #s4-phone img.shot { width: 480px; height: 853px; }
+      #s4-phone .dim { position: absolute; inset: 0; background: rgba(20, 13, 36, 0.35); opacity: 0; }
+      .headline .h-big { font-size: 88px; }
+    </style>
+  </head>
+  <body>
+    <!-- Story 4 · Morte súbita e duelo final, terminando no suspense: "Quem ficou de pé?" + adesivo de QUIZ. -->
+    <div id="root" data-composition-id="main" data-start="0" data-duration="13" data-width="1080" data-height="1920">
+      <div class="ground"></div>
+
+      <div id="s4-phone" class="phone">
+        <video id="s4-v1" class="clip" src="assets/clips/fechamento.mp4" data-start="0" data-duration="6.5" data-media-start="0" data-playback-rate="4" data-track-index="0" muted playsinline></video>
+        <video id="s4-v2" class="clip" src="assets/clips/final-lento.mp4" data-start="6.5" data-duration="2.5" data-media-start="0" data-track-index="0" muted playsinline></video>
+        <img id="s4-freeze" class="clip shot" src="assets/clips/final-suspense.jpg" alt="" data-start="9" data-duration="4" data-track-index="0" />
+        <div id="s4-dim" class="dim"></div>
+      </div>
+
+      <div id="s4-a" class="headline clip" data-start="0" data-duration="6.5" data-track-index="1">
+        <div class="h-mid"><span class="w">Nos</span> <span class="w">últimos</span> <span class="w">30 s,</span></div>
+        <div class="h-big" style="margin-top: 10px"><span class="w">a</span> <span class="w">arena</span> <span class="w">fecha.</span></div>
+      </div>
+
+      <div id="s4-b" class="headline clip" data-start="6.5" data-duration="2.5" data-track-index="1">
+        <div class="h-big"><span class="w">Duelo</span> <span class="w">final.</span></div>
+        <div class="h-mid" style="margin-top: 10px"><span class="w">Em</span> <span class="w">câmera</span> <span class="w">lenta.</span></div>
+      </div>
+
+      <div id="s4-c" class="headline clip" data-start="9" data-duration="4" data-track-index="1">
+        <div class="h-big"><span class="w">Quem</span> <span class="w">ficou</span><br /><span class="w hl">de</span> <span class="w hl">pé?</span></div>
+      </div>
+    </div>
+
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      tl.set("#s4-phone", { scale: 1 }, 0);
+      tl.set("#s4-a .w", { opacity: 1 }, 0);
+      const blurIn = (sel, at, stagger = 0.08) =>
+        tl.fromTo(sel, { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.16, ease: "power4.out", stagger }, at);
+      const blurOut = (sel, at) => tl.to(sel, { opacity: 0, filter: "blur(8px)", duration: 0.16, ease: "power3.in" }, at);
+
+      blurOut("#s4-a > div", 6.3);
+      blurIn("#s4-b .w", 6.5);
+      tl.fromTo("#s4-phone", { scale: 1.05 }, { scale: 1, duration: 0.5, ease: "expo.out" }, 6.5);
+      blurOut("#s4-b > div", 8.82);
+      // Congela no meio da última explosão, antes do resultado (o quiz não pode entregar a resposta).
+      blurIn("#s4-c .w", 9.0, 0.1);
+      tl.fromTo("#s4-dim", { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "power2.out" }, 9.0);
+
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

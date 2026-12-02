@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <script src="assets/gsap.min.js"></script>
+    <link rel="stylesheet" href="assets/brand.css" />
+    <style>
+      #s2-top { position: absolute; left: 80px; right: 80px; top: 250px; display: flex; align-items: center; gap: 22px; }
+      #s2-top .kicker { flex: none; }
+      .bars { display: flex; gap: 12px; flex: 1; }
+      .bar { flex: 1; height: 10px; border-radius: 6px; background: var(--line); overflow: hidden; }
+      .bar i { display: block; height: 100%; width: 100%; background: var(--accent); transform-origin: left center; }
+      .step { position: absolute; left: 80px; right: 80px; top: 330px; display: flex; gap: 30px; align-items: center; }
+      .num {
+        flex: none; width: 150px; height: 150px; border-radius: 50%;
+        display: grid; place-items: center;
+        background: var(--accent); color: #2a1a00; font-weight: 900; font-size: 100px;
+        box-shadow: 0 0 0 6px #fff3b0 inset, 0 8px 0 var(--shadow);
+      }
+      .step .h-big { font-size: 84px; }
+      .step .body { margin-top: 8px; font-size: 38px; }
+    </style>
+  </head>
+  <body>
+    <!-- Story 2 · Como joga em 3 regras, cada uma com o trecho de partida que a mostra. -->
+    <div id="root" data-composition-id="main" data-start="0" data-duration="12" data-width="1080" data-height="1920">
+      <div class="ground"></div>
+
+      <div id="s2-top">
+        <span class="kicker">Como jogar</span>
+        <div class="bars">
+          <div class="bar"><i id="s2-b1"></i></div>
+          <div class="bar"><i id="s2-b2"></i></div>
+          <div class="bar"><i id="s2-b3"></i></div>
+        </div>
+      </div>
+
+      <div id="s2-phone" class="phone">
+        <video id="s2-v1" class="clip" src="assets/clips/templo.mp4" data-start="0" data-duration="4" data-media-start="0.6" data-track-index="0" muted playsinline></video>
+        <video id="s2-v2" class="clip" src="assets/clips/cruz-coliseu.mp4" data-start="4" data-duration="4" data-media-start="0" data-track-index="0" muted playsinline></video>
+        <video id="s2-v3" class="clip" src="assets/clips/final-lento.mp4" data-start="8" data-duration="2.6" data-media-start="1.1" data-track-index="0" muted playsinline></video>
+        <video id="s2-v4" class="clip" src="assets/clips/vitoria.mp4" data-start="10.6" data-duration="1.4" data-media-start="0" data-track-index="0" muted playsinline></video>
+      </div>
+
+      <div id="s2-s1" class="step clip" data-start="0" data-duration="4" data-track-index="1">
+        <div class="num">1</div>
+        <div class="txt">
+          <div class="h-big">Solte a esfera.</div>
+          <div class="body">Ela explode em cruz em 2 s.</div>
+        </div>
+      </div>
+      <div id="s2-s2" class="step clip" data-start="4" data-duration="4" data-track-index="1">
+        <div class="num">2</div>
+        <div class="txt">
+          <div class="h-big">Fuja do raio.</div>
+          <div class="body">Parede protege. Água, não.</div>
+        </div>
+      </div>
+      <div id="s2-s3" class="step clip" data-start="8" data-duration="4" data-track-index="1">
+        <div class="num">3</div>
+        <div class="txt">
+          <div class="h-big">Fique de pé.</div>
+          <div class="body">O último que sobra vence.</div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      tl.set("#s2-phone", { scale: 1 }, 0);
+      tl.set(["#s2-b1", "#s2-b2", "#s2-b3"], { scaleX: 0 }, 0);
+      // Quadro 0 já mostra a regra 1 (thumbnail).
+      tl.set("#s2-s1 .num, #s2-s1 .txt > div", { opacity: 1 }, 0);
+
+      const enter = (id, at) => {
+        tl.fromTo(`${id} .num`, { scale: 0.4, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.45, ease: "back.out(1.7)" }, at);
+        tl.fromTo(`${id} .txt > div`, { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.18, ease: "power4.out", stagger: 0.25 }, at + 0.08);
+        tl.fromTo("#s2-phone", { scale: 1.05 }, { scale: 1, duration: 0.5, ease: "expo.out" }, at);
+      };
+      const leave = (id, at) => tl.to(`${id} .num, ${id} .txt > div`, { opacity: 0, filter: "blur(8px)", duration: 0.16, ease: "power3.in" }, at);
+
+      tl.to("#s2-b1", { scaleX: 1, duration: 4, ease: "none" }, 0);
+      leave("#s2-s1", 3.8);
+      enter("#s2-s2", 4);
+      tl.to("#s2-b2", { scaleX: 1, duration: 4, ease: "none" }, 4);
+      leave("#s2-s2", 7.8);
+      enter("#s2-s3", 8);
+      tl.to("#s2-b3", { scaleX: 1, duration: 4, ease: "none" }, 8);
+
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

@@ -1,0 +1,6 @@
+# Mídia pesada e arquivos gerados: ficam fora do Git.
+# Os clipes saem de captura/ (gravar-partida.cjs) e os MP4 finais de "render".
+*/assets/
+_shared/clips/
+renders/
+.hyperframes/

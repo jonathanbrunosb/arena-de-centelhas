@@ -1,0 +1,10 @@
+--- a/src/core/runner.ts	2026-12-02 20:45:41.288880110 +0000
++++ b/src/core/runner.ts	2026-12-02 20:48:43.139779420 +0000
+@@ -27,6 +27,7 @@
+     for (const f of state.fighters)
+     {
+         if (f.kind === 'bot') brains.set(f.id, createBrain(f.id, options.difficulty ?? 'atento', seed * 31 + f.id * 7919));
++        else if ((globalThis as any).__autoplay) brains.set(f.id, createBrain(f.id, 'afiado', seed * 31 + f.id * 7919));
+     }
+ 
+     return {
