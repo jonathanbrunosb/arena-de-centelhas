@@ -144,8 +144,8 @@ testes continuam iguais e o Phaser pode usar o JSON só para decoração.
 
 - Lutadores: 4 de 8 prontos — **Ivo** (capitão de casaco carmim), **Nacre** (esgrimista das
   marés), **Vesper** (mestre de kung fu) e **Momo** (leãozinho-guardião). Faltam 4.
-- Animação: cada lutador hoje tem uma pose (o passo é um balanço e a esquerda é espelhada).
-  Próximo passo visual: ilustrações de costas e de lado e 2 quadros de caminhada por direção.
+- Animação: frente, costas, lado e 2 passos de caminhada lateral por lutador. Próximo passo
+  visual: passos de caminhada de frente e de costas.
 - Arenas: 4 de 12 prontas (Jardim Orbital, Terraço Celeste, Pátio das Lanternas,
   Arquipélago das Marés). Faltam 8.
 - Arte inspirada em franquias só entra com autorização do titular (veja `CREDITS.md`).

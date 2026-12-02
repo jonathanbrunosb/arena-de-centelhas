@@ -15,31 +15,40 @@ do titular.
 ## Importar uma ilustração nova
 
 ```bash
+# Frente (ilustração única) e esfera
 python3 scripts/import_art.py --raw ivo=Ivo_Full_HD.png esfera=bomba.png
+# Prancha 2 × 2 com as outras vistas: costas | lado parado / passo 1 | passo 2
+python3 scripts/import_art.py --sheet ivo=Ivo_vistas.png
 ```
 
 1. Remove o fundo por crescimento de região a partir das bordas (o contorno escuro do
-   desenho é a barreira) e recorta. Se sobrar fundo preso entre partes do corpo ou resto
-   de sombra, ligue `pockets`/`shadow` só para aquela ilustração em `CLEANUP` no script —
-   tecidos creme/pêssego têm a mesma cor do fundo e seriam apagados se a limpeza fosse geral.
-2. Salva a fonte limpa em `art/source/<id>.png` (versionada; sem ela não há como regenerar).
-3. Gera os arquivos publicados. Sem `--raw`, só regenera a partir de `art/source/`.
+   desenho é a barreira) e recorta. Na prancha, cada quadrante é tratado separadamente.
+2. Fundo preso entre partes do corpo (entre as pernas, entre braço e tronco): ligue
+   `pockets` para aquela vista em `CLEANUP` no script (ex.: `'ivo-costas'`). Só é removido
+   o trecho da cor do fundo cercado pelo contorno escuro, o que preserva tecidos claros.
+   Resto de sombra de contato: `shadow`.
+3. Salva as fontes limpas em `art/source/<id>.png` (frente) e
+   `<id>-costas.png`, `<id>-lado.png`, `<id>-passo1.png`, `<id>-passo2.png` (versionadas).
+4. Gera os arquivos publicados. Sem `--raw`/`--sheet`, só regenera a partir de `art/source/`.
 
 Imagens com fundo transparente (como a esfera) pulam a etapa 1.
 
 ## Lutador — `public/assets/fighters/<id>.png`
 
-Faixa com 10 quadros de 88 × 88 px (880 × 88), pés apoiados na base. A arena é desenhada
-com zoom 4, então cada quadro aparece com 22 × 22 unidades (1,4 casa de altura); a
-colisão continua sendo uma casa de 16 × 16 para todos.
+Faixa com 10 quadros de 112 × 88 px (1120 × 88). A arena é desenhada com zoom 4, então
+cada quadro aparece com 28 × 22 unidades; a colisão continua sendo uma casa de 16 × 16.
 
 | Quadro | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Uso | frente parado | frente passo A | frente passo B | costas parado | costas A | costas B | lado (olhando à direita) parado | lado A | lado B | silhueta branca (atingido) |
+| Uso | frente | frente balanço A | frente balanço B | costas | costas balanço A | costas balanço B | lado (olhando à direita) | passo 1 | passo 2 | silhueta branca (atingido) |
 
-Hoje cada lutador tem uma única ilustração: os três grupos usam a mesma pose, o passo é um
-leve estica/achata e o lado esquerdo é o direito espelhado. Ao receber ilustrações de costas
-e de lado, basta colocá-las nos quadros 3–8.
+- Todas as vistas do mesmo lutador usam **uma única escala** (a altura em pé da frente é
+  igualada à do lado) e ficam **alinhadas pelos pés**, medidos nas linhas de baixo do
+  desenho — cauda, capa ou espada não deslocam o corpo entre quadros.
+- Andando para os lados, o jogo alterna passo 1 e passo 2; para a esquerda, espelha.
+  Para frente e para trás, usa um leve balanço (não há ilustrações de caminhada de frente
+  e de costas; se vierem, basta colocá-las nos quadros 1–2 e 4–5).
+- Faltando uma vista, o quadro usa a frente.
 
 `<id>-retrato.png` (altura 240) aparece na seleção de lutadores.
 

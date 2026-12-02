@@ -262,6 +262,7 @@ export class ArenaScene extends Phaser.Scene
         v.badge.setPosition(px, feet - FIGHTER_WORLD - 2).setDepth(depthFor(py / TILE, 7));
 
         const moving = isMoving(f) && this.session.running;
+        // Dois quadros de passo alternados (lado: ilustrações de caminhada; frente/costas: balanço).
         const step = moving ? 1 + (Math.floor(this.clock / 130) % 2) : 0;
         let base = 0;
         let flip = false;

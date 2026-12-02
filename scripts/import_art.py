@@ -6,14 +6,15 @@ Fluxo:
   1. (opcional) --raw id=arquivo.png ...  remove o fundo da ilustração original,
      recorta o personagem e salva a fonte limpa em art/source/<id>.png.
   2. Gera, a partir de art/source/, os arquivos publicados:
-       public/assets/fighters/<id>.png         10 quadros de 88×88 (folha de sprites)
+       public/assets/fighters/<id>.png         10 quadros de 112×88 (folha de sprites)
        public/assets/fighters/<id>-retrato.png retrato para menus (altura 240)
        public/assets/bomb.png                  2 quadros de 64×64 (esfera e brilho)
        public/favicon.png, public/apple-touch-icon.png
 
 Uso:
   python3 scripts/import_art.py                         # só regenera a partir de art/source
-  python3 scripts/import_art.py --raw ivo=ilustracao.png # importa uma ilustração nova
+  python3 scripts/import_art.py --raw ivo=ilustracao.png # importa uma ilustração nova (frente)
+  python3 scripts/import_art.py --sheet ivo=prancha.png  # prancha 2×2: costas, lado, passo 1, passo 2
 
 Requer Pillow e numpy (somente para quem edita a arte; o jogo não depende disso).
 """
@@ -31,7 +32,13 @@ SOURCE = ROOT / 'art' / 'source'
 PUBLIC = ROOT / 'public'
 
 FIGHTERS = ['ivo', 'nacre', 'vesper', 'momo']
-FRAME = 88          # quadro do lutador (px); no jogo vale 22 unidades (escala 0,25)
+FRAME_W = 112       # quadro do lutador (px); no jogo vale 28 × 22 unidades (escala 0,25)
+FRAME_H = 88
+# Vistas de cada lutador em art/source/: <id>.png (frente) e, se existirem,
+# <id>-costas.png, <id>-lado.png, <id>-passo1.png, <id>-passo2.png.
+VIEWS = ['costas', 'lado', 'passo1', 'passo2']
+# Posição de cada vista numa prancha 2 × 2 (--sheet).
+SHEET_LAYOUT = {'costas': (0, 0), 'lado': (1, 0), 'passo1': (0, 1), 'passo2': (1, 1)}
 BOMB_FRAME = 64     # quadro da esfera; no jogo vale 16 unidades
 PORTRAIT_H = 240
 
@@ -46,6 +53,11 @@ PORTRAIT_H = 240
 CLEANUP = {
     'ivo': {'pockets': True, 'shadow': False},
     'momo': {'pockets': False, 'shadow': True},
+    'ivo-costas': {'pockets': True},
+    'ivo-passo1': {'pockets': True},
+    'vesper-costas': {'pockets': True},
+    'vesper-passo1': {'pockets': True},
+    'momo-costas': {'pockets': True},
 }
 
 
@@ -136,10 +148,22 @@ def background_pockets(rgb: np.ndarray, bg: np.ndarray, pockets: bool, shadows: 
     near_bg[:, :-1] |= bg[:, 1:]
 
     out = np.zeros_like(bg)
+    lum = rgb.mean(axis=2)
     for comp in (components(pocket) if pockets else []):
-        if len(comp) >= 250:
-            for y, x in comp:
-                out[y, x] = True
+        if len(comp) < 120:
+            continue
+        # Fundo preso é cercado pelo contorno escuro do desenho; tecido claro
+        # (calça creme, pelagem) é cercado por mais tecido. Mede o anel em volta.
+        m = np.zeros_like(bg)
+        ys, xs = zip(*comp)
+        m[list(ys), list(xs)] = True
+        ring = np.zeros_like(m)
+        for dy in range(-2, 3):
+            for dx in range(-2, 3):
+                ring |= np.roll(np.roll(m, dy, 0), dx, 1)
+        ring &= ~m
+        if (lum[ring] < 110).mean() >= 0.25:
+            out |= m
     for comp in (components(shadow) if shadows else []):
         touching = sum(near_bg[y, x] for y, x in comp)
         if len(comp) >= 40 and touching > len(comp) * 0.04:
@@ -222,15 +246,61 @@ def strip(frames: list[Image.Image]) -> Image.Image:
     return out
 
 
-def fighter_sheet(src: Image.Image) -> Image.Image:
-    """10 quadros no layout do jogo: frente×3, costas×3, lado×3, atingido.
-    Com uma única ilustração, os três grupos usam a mesma pose; o passo é um
-    pequeno balanço (estica/achata) e o lado esquerdo é espelhado pelo jogo."""
-    base = fit(src, FRAME, FRAME)
-    step_a = squash(base, 1.04)
-    step_b = squash(base, 0.95)
-    walk = [base, step_a, step_b]
-    return strip(walk * 3 + [silhouette(base)])
+def foot_anchor(img: Image.Image, band: float = 0.08) -> float:
+    """Centro horizontal dos pés (média ponderada pelo alfa nas linhas de baixo).
+    Alinhar por aqui evita que cauda, capa ou espada desloquem o corpo no quadro."""
+    a = np.asarray(img.getchannel('A')).astype(float)
+    h = a.shape[0]
+    rows = a[int(h * (1 - band)):]
+    xs = np.arange(a.shape[1])
+    total = rows.sum()
+    return float((rows.sum(axis=0) * xs).sum() / total) if total else img.width / 2
+
+
+def place(img: Image.Image, k: float, anchor: float) -> Image.Image:
+    """Escala por k e posiciona com os pés no centro e na base do quadro."""
+    size = (max(1, round(img.width * k)), max(1, round(img.height * k)))
+    small = img.convert('RGBa').resize(size, Image.Resampling.LANCZOS).convert('RGBA')
+    frame = Image.new('RGBA', (FRAME_W, FRAME_H))
+    frame.alpha_composite(small, (round(FRAME_W / 2 - anchor * k), FRAME_H - 1 - size[1]))
+    return frame
+
+
+def fighter_sheet(ident: str) -> Image.Image:
+    """10 quadros: frente×3, costas×3, lado×3 (parado, passo 1, passo 2), atingido.
+    Todas as vistas usam a mesma escala (a altura em pé da frente vale a do lado)
+    e ficam alinhadas pelos pés. Sem uma vista, usa a frente; frente e costas
+    andam com um leve estica/achata."""
+    front = Image.open(SOURCE / f'{ident}.png').convert('RGBA')
+    views = {'frente': front}
+    for v in VIEWS:
+        f = SOURCE / f'{ident}-{v}.png'
+        if f.exists():
+            views[v] = Image.open(f).convert('RGBA')
+
+    # Unidades comuns: tudo convertido para a escala da prancha de vistas.
+    ref = views['lado'] if 'lado' in views else views.get('costas')
+    unit = {name: (ref.height / front.height if name == 'frente' and ref is not None else 1.0) for name in views}
+    k = float('inf')
+    for name, im in views.items():
+        u = unit[name]
+        ax = foot_anchor(im)
+        k = min(k, (FRAME_H - 1) / (im.height * u), (FRAME_W / 2) / max(ax * u, 1), (FRAME_W / 2) / max((im.width - ax) * u, 1))
+
+    def frame(name: str) -> Image.Image:
+        im = views.get(name, front)
+        return place(im, k * unit.get(name, unit['frente']), foot_anchor(im))
+
+    f_front = frame('frente')
+    f_back = frame('costas')
+    f_side = frame('lado')
+    side_walk = [frame('passo1'), frame('passo2')] if 'passo1' in views and 'passo2' in views else [squash(f_side, 1.04), squash(f_side, 0.95)]
+    return strip([
+        f_front, squash(f_front, 1.04), squash(f_front, 0.95),
+        f_back, squash(f_back, 1.04), squash(f_back, 0.95),
+        f_side, *side_walk,
+        silhouette(f_front),
+    ])
 
 
 def portrait(src: Image.Image) -> Image.Image:
@@ -268,6 +338,8 @@ def icons(src: Image.Image) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--raw', nargs='*', default=[], metavar='id=arquivo', help='ilustrações originais para importar')
+    ap.add_argument('--sheet', nargs='*', default=[], metavar='id=arquivo',
+                    help='prancha 2×2 com costas, lado, passo 1 e passo 2 de um lutador')
     args = ap.parse_args()
 
     SOURCE.mkdir(parents=True, exist_ok=True)
@@ -281,11 +353,23 @@ def main() -> None:
         clean.save(SOURCE / f'{ident}.png', optimize=True)
         print('fonte', (SOURCE / f'{ident}.png').relative_to(ROOT), clean.size)
 
+    for item in args.sheet:
+        ident, path = item.split('=', 1)
+        sheet = Image.open(path).convert('RGB')
+        hw, hh = sheet.width // 2, sheet.height // 2
+        inset = 6  # descarta a emenda entre os quadrantes
+        for view, (cx, cy) in SHEET_LAYOUT.items():
+            quad = sheet.crop((cx * hw + inset, cy * hh + inset, (cx + 1) * hw - inset, (cy + 1) * hh - inset))
+            name = f'{ident}-{view}'
+            clean = crop(remove_background(quad, **CLEANUP.get(name, CLEANUP.get(ident + '-*', {}))))
+            clean.save(SOURCE / f'{name}.png', optimize=True)
+            print('fonte', (SOURCE / f'{name}.png').relative_to(ROOT), clean.size)
+
     out = PUBLIC / 'assets' / 'fighters'
     out.mkdir(parents=True, exist_ok=True)
     for ident in FIGHTERS:
         src = Image.open(SOURCE / f'{ident}.png').convert('RGBA')
-        fighter_sheet(src).save(out / f'{ident}.png', optimize=True)
+        fighter_sheet(ident).save(out / f'{ident}.png', optimize=True)
         portrait(src).save(out / f'{ident}-retrato.png', optimize=True)
         print('gerado', (out / f'{ident}.png').relative_to(ROOT), '+ retrato')
 

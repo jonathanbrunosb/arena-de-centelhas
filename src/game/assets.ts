@@ -10,8 +10,10 @@ export const TILE = 16;
  */
 export const ZOOM = 4;
 /** Quadro do lutador na textura (px) e tamanho exibido no mundo (unidades de casa). */
-export const FIGHTER_FRAME = 88;
-export const FIGHTER_WORLD = FIGHTER_FRAME / ZOOM;
+export const FIGHTER_FRAME_W = 112;
+export const FIGHTER_FRAME_H = 88;
+/** Altura exibida do quadro no mundo (22 unidades ≈ 1,4 casa). */
+export const FIGHTER_WORLD = FIGHTER_FRAME_H / ZOOM;
 export const BOMB_FRAME = 64;
 export const BOMB_KEY = 'bomb';
 
@@ -30,7 +32,7 @@ interface SheetSpec { key: string; url: string; w: number; h: number; frames: nu
 export function sheetSpecs (): SheetSpec[]
 {
     return [
-        ...CHARACTERS.map((c) => ({ key: fighterKey(c.id), url: `fighters/${c.id}.png`, w: FIGHTER_FRAME, h: FIGHTER_FRAME, frames: 10, color: c.color })),
+        ...CHARACTERS.map((c) => ({ key: fighterKey(c.id), url: `fighters/${c.id}.png`, w: FIGHTER_FRAME_W, h: FIGHTER_FRAME_H, frames: 10, color: c.color })),
         { key: BOMB_KEY, url: 'bomb.png', w: BOMB_FRAME, h: BOMB_FRAME, frames: 2, color: '#ff8a1f' },
         ...ARENAS.map((a) => ({ key: arenaKey(a.id), url: `arenas/${a.id}.png`, w: TILE, h: TILE, frames: 7, color: a.backdrop })),
         { key: FX_KEY, url: 'fx.png', w: TILE, h: TILE, frames: 8, color: '#ffd23f' },
