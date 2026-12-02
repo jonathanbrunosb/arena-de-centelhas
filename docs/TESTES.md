@@ -1,3 +1,38 @@
+# Relatório de testes — versão 0.7.2 (02/12/2026)
+
+Correção da tela "trêmula" no celular e joystick de bolinha.
+
+- **Causa (vídeo do iPhone):** a barra do Safari aparecendo e sumindo mudava a altura útil a cada toque;
+  a área da arena mudava de tamanho, o canvas era esticado por CSS (100%) até a resolução ser refeita e o
+  enquadramento era recalculado a cada evento. A dica e o placar também mudavam de altura.
+- **Correção:** altura estável (`100svh`), canvas com tamanho em px definido junto com a resolução (nunca
+  esticado), redimensionamento com espera de 150 ms e limite de 2 px, dica de uma linha com altura fixa no
+  toque e placar compacto sem atributos que mudem a largura.
+- **Joystick:** base circular com bolinha que segue o polegar; zona morta de 22% do raio e histerese de
+  35% perto da diagonal (a direção não fica alternando); vibração curta ao trocar de direção (Android).
+- **Automatizados (Vitest): 127/127** — +3 do joystick (zona morta, eixo dominante, histerese).
+- **Navegador: 129/129** — +6 no perfil *celular sem tremor* (440 × 860, 3×): segurando o joystick, arena e
+  zoom idênticos em 30 amostras; rajada de 12 mudanças de altura com distorção 0,00% e nenhum
+  reenquadramento no meio; canvas na área certa depois; bolinha segue o polegar e volta ao soltar; 0 erros.
+- **Pendente:** conferir no iPhone real (Safari) e Android real.
+
+---
+
+# Relatório de testes — versão 0.7.1 (02/12/2026)
+
+Remoção do tremor e dos clarões de tela.
+
+- Removidos: tremor da câmera a cada explosão, a cada casa fechada na morte súbita e na queda da
+  esfera da vingança; clarão vermelho no início da morte súbita; clarão branco na última queda. O zoom
+  lento da última queda continua (sem clarão).
+- **Navegador: 123/123** — nova verificação *tela estável*: dupla com 2 bots Afiados, 40 s de partida
+  com explosões e morte súbita, amostras a cada 25 ms; nenhuma com tremor ou clarão ativo (698/698).
+  Rodada contra o código anterior, a mesma verificação **falha** (tremor em 23 de 111 amostras, ~20% do
+  tempo), o que confirma que ela detecta o problema.
+- **Automatizados (Vitest): 124/124** (sem mudança de regra).
+
+---
+
 # Relatório de testes — versão 0.7.0 (02/12/2026)
 
 Escada de dificuldade.

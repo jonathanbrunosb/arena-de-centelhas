@@ -218,6 +218,71 @@ async function center (page, sel)
     return r;
 }
 
+/**
+ * Celular: a arena não pode tremer. Simula a barra do navegador aparecendo e sumindo
+ * (rajada de mudanças de altura) com o polegar no joystick, e verifica que a imagem
+ * nunca é esticada, que o enquadramento é refeito no máximo uma vez por rajada e que,
+ * parada a tela, o layout fica idêntico durante o jogo.
+ */
+async function mobileSteady (browser)
+{
+    const dev = { ...devices['iPhone 13'], viewport: { width: 440, height: 860 }, deviceScaleFactor: 3 };
+    const t = await open(browser, 'celular sem tremor', dev);
+    const { page } = t;
+    const cdp = await page.context().newCDPSession(page);
+    const tap = async (sel) => { const c = await center(page, sel); await touchAt(cdp, 'touchStart', [{ x: c.x, y: c.y, id: 9 }]); await touchAt(cdp, 'touchEnd', []); };
+    await tap('#btn-play');
+    await page.waitForSelector('#scr-setup:not([hidden])');
+    await tap('#btn-start');
+    await waitFor(page, (s) => s.phase === 'playing');
+    await sleep(400);
+    const metrics = () => page.evaluate(() =>
+    {
+        const cv = document.querySelector('#arena-host canvas');
+        const host = document.querySelector('#arena-host').getBoundingClientRect();
+        const sx = cv.width / cv.clientWidth;
+        const sy = cv.height / cv.clientHeight;
+        return { stretch: Math.abs(sx - sy) / Math.max(sx, sy), css: `${cv.clientWidth}x${cv.clientHeight}`, host: `${Math.floor(host.width)}x${Math.floor(host.height)}`, wrap: JSON.stringify(document.querySelector('#arena-wrap').getBoundingClientRect()) };
+    });
+
+    // 1) Parado, com o polegar no joystick: layout e zoom idênticos por 1,5 s.
+    const pad = await center(page, '#pad');
+    await touchAt(cdp, 'touchStart', [{ x: pad.x + pad.w * 0.35, y: pad.y, id: 1 }]);
+    const states = new Set();
+    for (let i = 0; i < 30; i++) { const m = await metrics(); const z = (await snap(page)).cameraZoom; states.add(`${m.wrap}|${m.css}|${z}`); await sleep(50); }
+    await touchAt(cdp, 'touchEnd', []);
+    record(t.profile, 'segurando o joystick, arena e zoom não mudam', states.size === 1, `${states.size} estado(s)`);
+
+    // 2) Rajada de mudanças de altura (barra do navegador): nunca estica, refaz no máximo uma vez.
+    const fits0 = (await snap(page)).fits;
+    let worst = 0;
+    for (let i = 0; i < 12; i++)
+    {
+        await page.setViewportSize({ width: 440, height: i % 2 ? 860 : 800 });
+        await sleep(40);
+        worst = Math.max(worst, (await metrics()).stretch);
+    }
+    await page.setViewportSize({ width: 440, height: 860 });
+    await sleep(500);
+    const fits1 = (await snap(page)).fits;
+    const end = await metrics();
+    record(t.profile, 'barra do navegador indo e vindo: imagem nunca esticada', worst < 0.01, `pior distorção ${(worst * 100).toFixed(2)}%`);
+    record(t.profile, 'rajada de redimensionamento refaz o enquadramento no máximo uma vez', fits1 - fits0 <= 1, `refeitos: ${fits1 - fits0}`);
+    record(t.profile, 'depois da rajada o canvas ocupa a área certa', Math.abs(parseInt(end.css) - parseInt(end.host)) <= 2, `${end.css} em ${end.host}`);
+
+    // 3) Joystick de bolinha: a bolinha acompanha o polegar e volta ao centro ao soltar.
+    await touchAt(cdp, 'touchStart', [{ x: pad.x, y: pad.y - pad.w * 0.4, id: 2 }]);
+    await sleep(80);
+    const moved = await page.$eval('#pad', (e) => ({ dir: e.dataset.dir, tf: e.querySelector('.stick-knob').style.transform }));
+    await touchAt(cdp, 'touchEnd', []);
+    await sleep(200);
+    const back = await page.$eval('#pad', (e) => ({ dir: e.dataset.dir, tf: e.querySelector('.stick-knob').style.transform }));
+    record(t.profile, 'joystick: bolinha segue o polegar (para cima) e volta ao soltar', moved.dir === 'up' && /translate\(0(\.0)?px, -\d/.test(moved.tf) && back.dir === '' && back.tf === '', `${JSON.stringify(moved)} → ${JSON.stringify(back)}`);
+    await page.screenshot({ path: path.join(OUT, 'celular-joystick.png') });
+    record(t.profile, 'sem erros no console', t.errors.length === 0, t.errors.join(' | '));
+    await t.ctx.close();
+}
+
 async function mobile (browser, name, device)
 {
     const t = await open(browser, name, { ...device });
@@ -268,7 +333,7 @@ async function mobile (browser, name, device)
     await sleep(350);
     const s2 = await snap(page);
     // A direção continua acionada no direcional (independe de bots fecharem o caminho).
-    const stillHeld = await page.$eval('#pad .pad-arm.down', (e) => e.classList.contains('on'));
+    const stillHeld = await page.$eval('#pad', (e) => e.dataset.dir === 'down');
     await touchAt(cdp, 'touchEnd', []);
     const f0 = s0.fighters[0]; const f1 = s1.fighters[0]; const f2 = s2.fighters[0];
     record(t.profile, 'segurar direção move', f1.y !== f0.y || f1.ty !== f0.ty, `${f0.y}→${f1.y}`);
@@ -319,6 +384,37 @@ async function mobile (browser, name, device)
     await t.ctx.close();
 }
 
+
+/** Explosões e morte súbita não podem tremer nem piscar a tela (atrapalha a jogabilidade). */
+async function steadyScreen (browser)
+{
+    const t = await open(browser, 'tela estável', { viewport: { width: 1366, height: 768 } });
+    const { page } = t;
+    await page.evaluate(() => localStorage.setItem('arena-centelhas:config', JSON.stringify({ mode: 'local', p1: 'ivo', p2: 'nacre', arena: 'coliseu', bots: 'afiado', botCount: 2, bestOf: 1 })));
+    await page.reload({ waitUntil: 'load' });
+    await page.click('#btn-play');
+    await page.click('#btn-start');
+    await waitFor(page, (x) => x.phase === 'playing');
+    await page.evaluate(() => window.__arena.setSpeed(3));
+    let fx = 0;
+    let samples = 0;
+    let sawBombs = false;
+    let sawSudden = false;
+    const t0 = Date.now();
+    while (Date.now() - t0 < 40000)
+    {
+        const s = await snap(page);
+        if (s.phase === 'over') break;
+        samples++;
+        if (s.cameraFx) fx++;
+        if (s.bombs > 0) sawBombs = true;
+        if (s.timeLeftMs < 28000) sawSudden = true;
+        await sleep(25);
+    }
+    record(t.profile, 'explosões e morte súbita sem tremor nem clarão na tela', sawBombs && fx === 0, `amostras ${samples}, com efeito ${fx}, morte súbita ${sawSudden ? 'sim' : 'não'}`);
+    record(t.profile, 'sem erros no console', t.errors.length === 0, t.errors.join(' | '));
+    await t.ctx.close();
+}
 
 /** Escada de dificuldade: botão na tela inicial, degrau em jogo, derrota mantém o degrau, progresso salvo. */
 async function ladder (browser)
@@ -652,6 +748,8 @@ async function engagement (browser)
         await gamepad(browser);
         await bestOfThree(browser);
         await ladder(browser);
+        await steadyScreen(browser);
+        await mobileSteady(browser);
         await mobile(browser, 'iPhone 13 (emulado)', devices['iPhone 13']);
         await mobile(browser, 'Pixel 7 (emulado)', devices['Pixel 7']);
         await mobile(browser, 'Android estreito 320 px (emulado)', devices['Galaxy S9+']);
