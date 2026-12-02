@@ -1,6 +1,6 @@
 import { blastCells, type BombLike } from './blast';
 import { idx, inBounds, isWalkable, tileAt } from './grid';
-import { activeBombs, bombAt, closingTimes, isMoving, occupiedCell, type Fighter, type MatchState } from './match';
+import { activeBombs, bombAt, closingTimes, currentFuseMs, isMoving, occupiedCell, type Fighter, type MatchState } from './match';
 import { createRng, type Rng } from './rng';
 import { DIRS, DIR_VEC, NO_INPUT, dirBetween, sameCell, type Cell, type FighterInput } from './types';
 
@@ -339,7 +339,7 @@ export function findEscapeAfterBomb (s: MatchState, me: Fighter, marginMs: numbe
 {
     const { cell, t0 } = originOf(me, s);
     if (bombAt(s, cell.x, cell.y)) return null;
-    const hypothetical: TimedBomb = { id: -1, x: cell.x, y: cell.y, range: me.range, fuseMs: s.rules.fuseMs + t0 };
+    const hypothetical: TimedBomb = { id: -1, x: cell.x, y: cell.y, range: me.range, fuseMs: currentFuseMs(s) + t0 };
     const danger = dangerMap(s, [hypothetical]);
     const reach = explore(s, me, danger, marginMs);
     const target = nearestSafe(reach, danger, rng);

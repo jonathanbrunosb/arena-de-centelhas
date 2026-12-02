@@ -19,9 +19,10 @@ sem conta, sem servidor e sem serviços pagos. Os bots são algoritmos locais.
 - Quando a rodada acaba com uma queda, a câmera desacelera e aproxima da casa da última queda.
 - Solte a esfera, saia do alcance do raio (2 casas em cruz) e derrube os adversários.
 - O raio para em paredes, atravessa água e quebra só o primeiro bloco de cada direção.
-- Arenas: **Jardim Orbital** (pista em anel aberta, pedras em V — partidas de perseguição),
-  **Terraço Celeste** (anéis de muros com portões em cruz — partidas curtas de corredor),
-  além de **Pátio das Lanternas** e **Arquipélago das Marés**.
+- Arenas: **Ilha da Lagoa** (anel de areia em volta de uma lagoa que o raio atravessa),
+  **Platôs Esmeralda** (três platôs ligados por pontes estreitas), **Templo Violeta**
+  (quatro alas em volta de um núcleo fechado) e **Arena do Torneio** (pátio murado com
+  ringue central aberto).
   Esferas atingidas explodem juntas (reação em cadeia).
 - **Itens:** 30% dos blocos quebrados revelam um item — **✦** +1 alcance (até 5), **●** +1 esfera
   simultânea (até 4) ou **»** mais velocidade (até 6 casas/s). Item já exposto queima se outro raio o atingir.
@@ -32,6 +33,15 @@ sem conta, sem servidor e sem serviços pagos. Os bots são algoritmos locais.
 - O resultado mostra quem derrubou quem e, no solo, a **sequência de vitórias** e o recorde (guardados
   só no aparelho; a tela inicial mostra o histórico).
 - No solo, a rodada termina quando você cai, para a revanche ser imediata.
+
+### Tela
+
+A arena se adapta ao aparelho: o canvas ocupa toda a área de jogo e a grade aparece no
+maior tamanho possível. Em telas em pé (celular, tablet na vertical) a arena gira 90° e
+vira 11 × 15 (mesmo mapa, mesmas rotas); deitada ou no computador, 15 × 11. O espaço que
+sobra é preenchido pelo entorno do cenário (mar, floresta, gramado), nunca por faixas.
+A orientação é escolhida no início de cada rodada; girar o aparelho no meio da partida
+reenquadra a arena sem perder nada.
 
 ### Controles
 
@@ -81,7 +91,9 @@ npm run dev          # http://localhost:8080
 | `npm run typecheck` | Checagem de tipos (TypeScript) |
 | `npm run build` | Gera o site estático em `dist/` |
 | `npm run preview` | Serve `dist/` localmente |
-| `npm run art` | Regenera os PNGs a partir de `art/*.mjs` |
+| `npm run art` | Regenera os efeitos (`fx.png`) a partir de `art/tiles.mjs` |
+| `npm run art:arenas` | Regenera os tilesets das arenas recortando as ilustrações em `referencias/arenas/` (Python + Pillow) |
+| `npm run art:import` | Regenera lutadores, esfera e ícones a partir das ilustrações em `art/source/` (Python + Pillow + numpy) |
 | `npm run test:e2e` | Teste no navegador (Playwright/Chromium), com `dist/` servido em subcaminho |
 
 Para testar como no GitHub Pages (subcaminho):
@@ -127,12 +139,13 @@ e2e/           teste no navegador (desktop, notebook, dois jogadores, celular em
    | `+` | bloco destrutível |
    | `.` | piso |
    | `~` | água (bloqueia passagem; o raio atravessa) |
-   | `=` | piso especial: ponte ou caminho, conforme o tileset da arena |
+   | `=` | piso especial: ponte, ringue ou caminho, conforme o tileset da arena |
    | `1` `2` `3` `4` | inícios dos jogadores |
 
 2. Registre a arena em `src/content/arenas.ts` (`id`, `name`, `blurb`, `backdrop`, `sky`, `pathColor`, `map`).
-3. Gere o tileset `public/assets/arenas/<id>.png` (acrescente uma paleta em `art/tiles.mjs`
-   e rode `npm run art`, ou desenhe à mão seguindo `docs/ARTE.md`).
+3. Gere o tileset `public/assets/arenas/<id>.png`: acrescente as caixas de recorte em
+   `CROPS` (`scripts/import_arenas.py`) e rode `npm run art:arenas`, ou desenhe à mão
+   seguindo `docs/ARTE.md`.
 4. Rode `npm test`. Os testes de mapa validam automaticamente: tamanho e moldura, quatro
    inícios em piso, **duas saídas livres por início**, fuga possível depois de soltar a esfera
    no início, conexão de todas as áreas depois de abrir os blocos e rodadas só com bots
@@ -141,10 +154,11 @@ e2e/           teste no navegador (desktop, notebook, dois jogadores, celular em
 ### Terceira arena e quinto lutador
 
 - **Terceira arena:** os passos acima. Nada na lógica muda.
-- **Quinto lutador:** adicione um item em `CHARACTERS` (`src/content/characters.ts`) e o
-  desenho em `art/fighters.mjs` (ou um PNG próprio no layout de `docs/ARTE.md`), rode
-  `npm run art`. A seleção, o carregamento e os bots já leem o catálogo. A partida continua
-  com 4 participantes; com mais de 4 lutadores, os bots sorteiam entre os não escolhidos.
+- **Quinto lutador:** coloque a ilustração e rode
+  `python3 scripts/import_art.py --raw <id>=ilustracao.png` (remove o fundo e gera sprite e
+  retrato), acrescente o `id` em `FIGHTERS` no script e um item em `CHARACTERS`
+  (`src/content/characters.ts`). A seleção, o carregamento e os bots já leem o catálogo.
+  Com mais de 4 lutadores, os bots sorteiam entre os não escolhidos. Detalhes em `docs/ARTE.md`.
 
 ### Edição visual de mapas (Tiled)
 
@@ -156,11 +170,13 @@ testes continuam iguais e o Phaser pode usar o JSON só para decoração.
 
 ## Roteiro de expansão
 
-- Lutadores: 4 de 8 prontos — Lume (artista marcial de cabelo em brasa), Tório (guerreiro
-  de armadura), Nix (brutamontes risonho de capa) e Jandaia (alienígena de penas com cauda).
-  Faltam 4.
-- Arenas: 4 de 12 prontas (Jardim Orbital, Terraço Celeste, Pátio das Lanternas,
-  Arquipélago das Marés). Faltam 8.
+- Lutadores: 4 de 8 prontos — **Ivo** (capitão de casaco carmim), **Nacre** (esgrimista das
+  marés), **Vesper** (mestre de kung fu) e **Momo** (leãozinho-guardião). Faltam 4.
+- Animação: frente, costas, lado e 2 passos de caminhada lateral por lutador. Próximo passo
+  visual: passos de caminhada de frente e de costas.
+- Arenas: 4 de 12 prontas (Ilha da Lagoa, Platôs Esmeralda, Templo Violeta, Arena do
+  Torneio). Faltam 8. As vistas oblíquas recebidas servem de referência para uma futura
+  câmera inclinada; o jogo hoje usa a vista de cima.
 - Arte inspirada em franquias só entra com autorização do titular (veja `CREDITS.md`).
 - Itens e morte súbita: prontos (0.2.0). Desafio do dia, compartilhar, modo atração e câmera lenta
   final: prontos (0.3.0).

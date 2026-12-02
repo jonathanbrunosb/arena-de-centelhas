@@ -4,7 +4,7 @@ import { idx, tileAt } from '../core/grid';
 import { closingTimes, isMoving, settleAfterEnd, type Fighter, type ItemKind, type MatchEvent } from '../core/match';
 import { SLOT_STYLES, type SlotStyle } from '../content/characters';
 import type { Session } from '../app/session';
-import { ARENA_FRAME, FIGHTER_H, FX, FX_KEY, TILE, arenaKey, fighterKey } from './assets';
+import { ARENA_FRAME, BOMB_KEY, FIGHTER_WORLD, FX, FX_KEY, TILE, ZOOM, arenaKey, fighterKey } from './assets';
 
 const REDUCED_MOTION = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -133,6 +133,12 @@ export class ArenaScene extends Phaser.Scene
         const s = this.session.state;
         const g = s.grid;
         const tiles = arenaKey(this.session.config.arena);
+        // Entorno do cenário cobrindo toda a tela em volta da arena (sem faixas vazias).
+        this.addSurroundings(tiles, g.cols, g.rows);
+        // Enquadramento: maior tamanho inteiro de casa que cabe na área; refeito a cada redimensionamento.
+        this.fitCamera();
+        this.scale.on(Phaser.Scale.Events.RESIZE, this.fitCamera, this);
+        this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, this.fitCamera, this));
 
         for (let y = 0; y < g.rows; y++)
         {
@@ -144,7 +150,7 @@ export class ArenaScene extends Phaser.Scene
                 const glyph = g.glyphs[idx(g, x, y)];
                 if (t === 'water')
                 {
-                    const w = this.add.image(px, py, tiles, (x + y) % 2 ? ARENA_FRAME.waterA : ARENA_FRAME.waterB).setOrigin(0).setDepth(0);
+                    const w = this.add.image(px, py, tiles, (x + y) % 2 ? ARENA_FRAME.waterA : ARENA_FRAME.waterB).setOrigin(0).setScale(1 / ZOOM).setDepth(0);
                     this.waters.push(w);
                     continue;
                 }
@@ -153,15 +159,17 @@ export class ArenaScene extends Phaser.Scene
                     .some(([dx, dy]) => g.glyphs[idx(g, x + dx, y + dy)] === '=' && tileAt(g, x + dx, y + dy) === 'floor');
                 if (glyph === '=' || nearPath)
                 {
-                    this.add.image(px, py, tiles, ARENA_FRAME.bridge).setOrigin(0).setDepth(0);
+                    // Na arena em pé, a ponte/passarela gira junto com o mapa.
+                    this.add.image(px + TILE / 2, py + TILE / 2, tiles, ARENA_FRAME.bridge).setScale(1 / ZOOM)
+                        .setAngle(this.session.vertical ? 90 : 0).setDepth(0);
                     continue;
                 }
                 const alt = (x * 7 + y * 13) % 5 === 0;
-                this.add.image(px, py, tiles, alt ? ARENA_FRAME.floorB : ARENA_FRAME.floorA).setOrigin(0).setDepth(0);
-                if (t === 'wall') this.add.image(px, py, tiles, ARENA_FRAME.wall).setOrigin(0).setDepth(depthFor(y, 1));
+                this.add.image(px, py, tiles, alt ? ARENA_FRAME.floorB : ARENA_FRAME.floorA).setOrigin(0).setScale(1 / ZOOM).setDepth(0);
+                if (t === 'wall') this.add.image(px, py, tiles, ARENA_FRAME.wall).setOrigin(0).setScale(1 / ZOOM).setDepth(depthFor(y, 1));
                 if (t === 'block')
                 {
-                    const b = this.add.image(px + TILE / 2, py + TILE / 2, tiles, ARENA_FRAME.block).setDepth(depthFor(y, 1));
+                    const b = this.add.image(px + TILE / 2, py + TILE / 2, tiles, ARENA_FRAME.block).setScale(1 / ZOOM).setDepth(depthFor(y, 1));
                     this.blocks.set(idx(g, x, y), b);
                 }
             }
@@ -181,18 +189,62 @@ export class ArenaScene extends Phaser.Scene
         {
             const style = SLOT_STYLES[f.slot];
             const shadow = this.add.image(0, 0, FX_KEY, FX.shadow).setDepth(2);
-            const sprite = this.add.sprite(0, 0, fighterKey(f.characterId), 0).setOrigin(0.5, 1);
+            const sprite = this.add.sprite(0, 0, fighterKey(f.characterId), 0).setOrigin(0.5, 1).setScale(1 / ZOOM);
             const badge = this.add.graphics();
             drawSymbol(badge, style, 5);
             this.views.push({ sprite, shadow, badge, gone: false });
         }
 
         this.warn = this.add.graphics().setDepth(depthFor(g.rows, 0));
-        // A câmera pode ter ficado com zoom da rodada anterior.
+        // A câmera lenta da rodada anterior não pode vazar para esta (o zoom vem de fitCamera).
         this.tweens.timeScale = 1;
-        this.cameras.main.setZoom(1).setScroll(0, 0).setBounds(0, 0, g.cols * TILE, g.rows * TILE);
         this.syncAll();
         this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.session.onEvents = null; });
+    }
+
+    /**
+     * Câmera: casa com tamanho inteiro de pixels (sem frestas entre tiles), o maior que
+     * caiba na área; a grade 15 × 11 fica centralizada e o entorno preenche o resto.
+     */
+    fitCamera (): void
+    {
+        const g = this.session.state.grid;
+        const cam = this.cameras.main;
+        const w = this.scale.width;
+        const h = this.scale.height;
+        cam.setSize(w, h);
+        const tilePx = Math.max(4, Math.floor(Math.min(w / g.cols, h / g.rows)));
+        cam.setZoom(tilePx / TILE).centerOn((g.cols * TILE) / 2, (g.rows * TILE) / 2);
+    }
+
+    /** Textura do entorno espelhada 2 × 2 (emenda sem costura) repetida em volta da arena. */
+    private addSurroundings (tiles: string, cols: number, rows: number): void
+    {
+        const key = `${tiles}:entorno`;
+        if (!this.textures.exists(key))
+        {
+            const frame = this.textures.getFrame(tiles, ARENA_FRAME.outside);
+            const src = frame?.source.image as CanvasImageSource | undefined;
+            const n = frame ? frame.cutWidth : TILE * ZOOM;
+            const canvas = document.createElement('canvas');
+            canvas.width = n * 2;
+            canvas.height = n * 2;
+            const ctx = canvas.getContext('2d')!;
+            for (const [fx, fy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]])
+            {
+                ctx.save();
+                ctx.translate(fx < 0 ? n * 2 : 0, fy < 0 ? n * 2 : 0);
+                ctx.scale(fx, fy);
+                if (src && frame) ctx.drawImage(src, frame.cutX, frame.cutY, n, n, 0, 0, n, n);
+                else { ctx.fillStyle = '#1f3a5a'; ctx.fillRect(0, 0, n, n); }
+                ctx.restore();
+            }
+            this.textures.addCanvas(key, canvas);
+        }
+        // Margem par de casas (o padrão espelhado repete a cada 2 casas e casa com a grade).
+        const m = 40;
+        this.add.tileSprite(-m * TILE, -m * TILE, (cols + 2 * m) * TILE * ZOOM, (rows + 2 * m) * TILE * ZOOM, key)
+            .setOrigin(0).setScale(1 / ZOOM).setDepth(-1);
     }
 
     update (_time: number, delta: number): void
@@ -256,7 +308,7 @@ export class ArenaScene extends Phaser.Scene
             b.destroy();
             return;
         }
-        this.tweens.add({ targets: b, scale: 1.25, alpha: 0, duration: 260, onComplete: () => b.destroy() });
+        this.tweens.add({ targets: b, scale: 1.25 / ZOOM, alpha: 0, duration: 260, onComplete: () => b.destroy() });
         for (let i = 0; i < 6; i++)
         {
             const d = this.add.rectangle(b.x, b.y, 2, 2, i % 2 ? 0x6b4423 : 0xf0a070).setDepth(depthFor(y, 6));
@@ -278,7 +330,7 @@ export class ArenaScene extends Phaser.Scene
         this.slow = 0.3;
         this.tweens.timeScale = 0.3;
         cam.flash(160, 255, 255, 255);
-        cam.zoomTo(2.2, 650, 'Sine.easeOut');
+        cam.zoomTo(cam.zoom * 2.2, 650, 'Sine.easeOut');
         cam.pan(cx, cy, 650, 'Sine.easeOut');
         // Anel de impacto que se expande devagar.
         const ring = this.add.circle(cx, cy, 4).setStrokeStyle(1, 0xffffff, 1).setDepth(depthFor(c.y, 9));
@@ -313,7 +365,7 @@ export class ArenaScene extends Phaser.Scene
         this.blocks.get(k)?.destroy();
         this.blocks.delete(k);
         const tiles = arenaKey(this.session.config.arena);
-        const wall = this.add.image(x * TILE, y * TILE, tiles, ARENA_FRAME.wall).setOrigin(0).setDepth(depthFor(y, 1));
+        const wall = this.add.image(x * TILE, y * TILE, tiles, ARENA_FRAME.wall).setOrigin(0).setScale(1 / ZOOM).setDepth(depthFor(y, 1));
         if (REDUCED_MOTION) return;
         wall.setY(y * TILE - 10).setAlpha(0.2);
         this.tweens.add({
@@ -419,9 +471,10 @@ export class ArenaScene extends Phaser.Scene
         const feet = py + 6;
         v.shadow.setPosition(px, feet).setDepth(depthFor(py / TILE, 2));
         v.sprite.setPosition(px, feet + 1).setDepth(depthFor(py / TILE, 5));
-        v.badge.setPosition(px, feet - FIGHTER_H - 3).setDepth(depthFor(py / TILE, 7));
+        v.badge.setPosition(px, feet - FIGHTER_WORLD - 2).setDepth(depthFor(py / TILE, 7));
 
         const moving = isMoving(f) && this.session.running;
+        // Dois quadros de passo alternados (lado: ilustrações de caminhada; frente/costas: balanço).
         const step = moving ? 1 + (Math.floor(this.clock / 130) % 2) : 0;
         let base = 0;
         let flip = false;
@@ -445,7 +498,7 @@ export class ArenaScene extends Phaser.Scene
             if (!view)
             {
                 const shadow = this.add.image(cx, cy + 6, FX_KEY, FX.shadow).setDepth(depthFor(b.y, 2));
-                const orb = this.add.image(cx, cy, FX_KEY, FX.orbA).setDepth(depthFor(b.y, 4));
+                const orb = this.add.image(cx, cy, BOMB_KEY, 0).setDepth(depthFor(b.y, 4)).setScale(1 / ZOOM);
                 view = { orb, shadow, phase: 0 };
                 this.bombs.set(b.id, view);
             }
@@ -454,8 +507,8 @@ export class ArenaScene extends Phaser.Scene
             const freq = 3 + (1 - left) * 14;
             view.phase += (freq * Math.PI * 2 * Math.min(this.game.loop.delta, 100)) / 1000 * (this.session.running ? 1 : 0);
             const pulse = Math.sin(view.phase);
-            view.orb.setFrame(pulse > 0 || left < 0.15 ? FX.orbB : FX.orbA);
-            view.orb.setScale(REDUCED_MOTION ? 1 : 1 + 0.12 * pulse * (1.4 - left));
+            view.orb.setFrame(pulse > 0 || left < 0.15 ? 1 : 0);
+            view.orb.setScale((REDUCED_MOTION ? 1 : 1 + 0.12 * pulse * (1.4 - left)) / ZOOM);
             if (left < 0.25 && Math.floor(this.clock / 70) % 2 === 0) view.orb.setTint(0xffffff);
             else view.orb.clearTint();
         }

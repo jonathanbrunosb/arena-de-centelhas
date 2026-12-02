@@ -387,3 +387,18 @@ describe('morte súbita', () =>
         expect(events).toContainEqual({ type: 'eliminated', fighterId: 0, x: 1, y: 1, cause: 'blast', by: 1 });
     });
 });
+
+describe('pavio na morte súbita', () =>
+{
+    it('esfera solta durante a morte súbita tem pavio mais curto', () =>
+    {
+        const s = createMatch(OPEN, P(2), { rules: { matchMs: 10_000, suddenDeathMs: 6_000, suddenDeathRings: 1, itemChance: 0 } });
+        stepMatch(s, 16, [{ dir: null, bomb: true }]);
+        expect(s.bombs[0].fuseMs).toBeCloseTo(s.rules.fuseMs - 16, 0);
+        s.bombs = [];
+        s.suddenDeath = true;
+        s.nextCloseMs = 10_000; // nenhuma casa fecha neste passo
+        stepMatch(s, 16, [{ dir: null, bomb: true }]);
+        expect(s.bombs[0].fuseMs).toBeCloseTo(s.rules.fuseMs * s.rules.suddenDeathFuse - 16, 0);
+    });
+});

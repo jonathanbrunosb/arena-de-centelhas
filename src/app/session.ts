@@ -37,7 +37,7 @@ export class Session
     speed = 1;
     onEvents: ((events: MatchEvent[]) => void) | null = null;
 
-    constructor (readonly config: MatchConfig, private readonly input: InputHub, seed: number)
+    constructor (readonly config: MatchConfig, private readonly input: InputHub, seed: number, readonly vertical = false)
     {
         this.humans = config.mode === 'local' ? 2 : 1;
         const picked = config.mode === 'local' ? [config.p1, config.p2] : [config.p1];
@@ -65,7 +65,7 @@ export class Session
             };
         });
 
-        this.runner = createRunner(arenaGrid(config.arena), participants, {
+        this.runner = createRunner(arenaGrid(config.arena, vertical), participants, {
             seed,
             difficulty: config.bots,
             endWhenNoHumans: config.mode === 'solo',

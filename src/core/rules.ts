@@ -44,6 +44,8 @@ export interface Rules {
     suddenDeathMs: number;
     /** Quantos anéis (de fora para dentro) a morte súbita fecha. */
     suddenDeathRings: number;
+    /** Fração do pavio durante a morte súbita (1 = igual ao normal). */
+    suddenDeathFuse: number;
 }
 
 export const RULES: Readonly<Rules> = Object.freeze({
@@ -64,6 +66,7 @@ export const RULES: Readonly<Rules> = Object.freeze({
     maxSpeed: 6,
     suddenDeathMs: 30_000,
     suddenDeathRings: 3,
+    suddenDeathFuse: 0.55,
 });
 
 export function msPerTile (rules: Rules): number

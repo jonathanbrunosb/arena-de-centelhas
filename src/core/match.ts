@@ -175,6 +175,12 @@ export function createMatch (grid: ArenaGrid, participants: ParticipantSpec[], o
     };
 }
 
+/** Na morte súbita o pavio encurta: fugir fica mais difícil e o duelo se resolve. */
+export function currentFuseMs (s: MatchState): number
+{
+    return s.suddenDeath ? s.rules.fuseMs * s.rules.suddenDeathFuse : s.rules.fuseMs;
+}
+
 /** Aviso entre o anúncio da morte súbita e a primeira casa fechando. */
 export const SUDDEN_GRACE_MS = 1500;
 /** Fração da morte súbita gasta fechando a arena (o resto é o duelo final no centro). */
@@ -280,7 +286,7 @@ export function tryPlaceBomb (s: MatchState, f: Fighter, events: MatchEvent[]): 
         x: c.x,
         y: c.y,
         range: f.range,
-        fuseMs: s.rules.fuseMs,
+        fuseMs: currentFuseMs(s),
         passers: s.fighters.filter((o) => o.alive && touches(o, c)).map((o) => o.id),
     };
     s.bombs.push(bomb);

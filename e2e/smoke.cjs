@@ -42,10 +42,38 @@ async function open (browser, profile, ctxOpts, query = '')
     return { ctx, page, errors, bad, loaded, profile };
 }
 
+/** O canvas precisa cobrir toda a área reservada à arena (nenhuma faixa vazia). */
+async function checkFill (t, label)
+{
+    const r = await t.page.evaluate(() =>
+    {
+        const c = document.querySelector('#arena-host canvas').getBoundingClientRect();
+        const w = document.querySelector('#arena-wrap').getBoundingClientRect();
+        return { c: [c.left, c.top, c.width, c.height].map(Math.round), w: [w.left, w.top, w.width, w.height].map(Math.round) };
+    });
+    const ok = r.c.every((v, i) => Math.abs(v - r.w[i]) <= 1);
+    record(t.profile, `arena ocupa toda a área (${label})`, ok, JSON.stringify(r));
+}
+
+/** No celular, placar, cronômetro e botões ficam numa única linha. */
+async function checkHudRow (t, label)
+{
+    const r = await t.page.evaluate(() =>
+    {
+        const box = (e) => { const b = e.getBoundingClientRect(); return { t: Math.round(b.top), b: Math.round(b.bottom), r: Math.round(b.right) }; };
+        const items = [...document.querySelectorAll('#hud-players .chip, #hud-timer, #btn-mute, #btn-pause')].map(box);
+        return { items, hud: Math.round(document.querySelector('#hud').getBoundingClientRect().height), vw: innerWidth };
+    });
+    const mid = (i) => (i.t + i.b) / 2;
+    const m0 = mid(r.items[0]);
+    const oneRow = r.items.every((i) => Math.abs(mid(i) - m0) < 14) && r.items.every((i) => i.r <= r.vw);
+    record(t.profile, `placar e cronômetro numa linha (${label})`, oneRow && r.hud <= 64, `altura ${r.hud}px`);
+}
+
 async function checkAssets (t)
 {
     const pngs = [...t.loaded].filter((u) => u.endsWith('.png'));
-    const expected = ['fighters/lume.png', 'fighters/torio.png', 'fighters/nix.png', 'fighters/jandaia.png', 'arenas/patio.png', 'arenas/arquipelago.png', 'fx.png'];
+    const expected = ['fighters/ivo.png', 'fighters/nacre.png', 'fighters/vesper.png', 'fighters/momo.png', 'arenas/ilha.png', 'bomb.png', 'fx.png'];
     const missing = expected.filter((e) => !pngs.some((u) => u.includes(new globalThis.URL(URL).pathname + 'assets/' + e)));
     const s = await snap(t.page);
     record(t.profile, 'imagens carregadas do subcaminho', missing.length === 0 && t.bad.length === 0 && (!s.missingArt || s.missingArt.length === 0), missing.concat(t.bad).join(', '));
@@ -76,6 +104,7 @@ async function desktop (browser)
     });
     const fits = layout.c[1] >= layout.hud - 1 && layout.c[1] + layout.c[3] <= layout.vh && layout.hintBottom <= layout.vh && layout.sw <= layout.vw;
     record(t.profile, 'arena, placar e ações cabem na tela', fits, JSON.stringify(layout));
+    await checkFill(t, 'notebook');
     await page.screenshot({ path: path.join(OUT, 'notebook-partida.png') });
 
     // Movimento + esfera (WASD + Espaço).
@@ -148,9 +177,9 @@ async function localTwo (browser)
     await page.keyboard.press('ArrowRight');
     const p2Visible = await page.isVisible('#grp-p2');
     record(t.profile, 'seta escolhe modo local e mostra Jogador 2', p2Visible);
-    // Jogador 2 escolhe a Jandaia pelo clique.
-    await page.click('#grp-p2 input[value="jandaia"] + span');
-    await page.click('#fs-arena input[value="arquipelago"] + span');
+    // Jogador 2 escolhe o Momo pelo clique.
+    await page.click('#grp-p2 input[value="momo"] + span');
+    await page.click('#fs-arena input[value="platos"] + span');
     await page.click('#btn-start');
     await waitFor(page, (s) => s.phase === 'playing');
     const a = await snap(page);
@@ -219,26 +248,33 @@ async function mobile (browser, name, device)
     const armMin = Math.min(geo.pad.w / 3, geo.bomb.w, geo.pause.w);
     record(t.profile, 'alvos de toque ≥ 48 px', armMin >= 48, `menor: ${armMin.toFixed(1)}`);
     record(t.profile, 'sem rolagem da página', geo.sw <= geo.vw && geo.sh <= geo.vh);
+    await checkFill(t, 'retrato');
+    await checkHudRow(t, 'retrato');
     await page.screenshot({ path: path.join(OUT, `${name.replace(/\W+/g, '-')}-retrato.png`) });
 
     // Dois dedos: segura direita no direcional e toca a esfera com o outro polegar.
     const pad = await center(page, '#pad');
     const bomb = await center(page, '#bomb-btn');
     const s0 = await snap(page);
-    const hold = { x: pad.x + pad.w * 0.35, y: pad.y, id: 1 };
+    // Para baixo: livre no início do jogador 1 nas duas orientações da arena.
+    const hold = { x: pad.x, y: pad.y + pad.w * 0.35, id: 1 };
     await touchAt(cdp, 'touchStart', [hold]);
     await sleep(320);
     await touchAt(cdp, 'touchStart', [hold, { x: bomb.x, y: bomb.y, id: 2 }]);
     await sleep(60);
-    await touchAt(cdp, 'touchEnd', [hold]); // solta só a esfera
+    // No CDP, touchEnd recebe o ponto que termina: solta só o dedo da esfera.
+    await touchAt(cdp, 'touchEnd', [{ x: bomb.x, y: bomb.y, id: 2 }]);
     const s1 = await snap(page);
     await sleep(350);
     const s2 = await snap(page);
+    // A direção continua acionada no direcional (independe de bots fecharem o caminho).
+    const stillHeld = await page.$eval('#pad .pad-arm.down', (e) => e.classList.contains('on'));
     await touchAt(cdp, 'touchEnd', []);
     const f0 = s0.fighters[0]; const f1 = s1.fighters[0]; const f2 = s2.fighters[0];
-    record(t.profile, 'segurar direção move', f1.x !== f0.x || f1.tx !== f0.tx, `${f0.x}→${f1.x}`);
+    record(t.profile, 'segurar direção move', f1.y !== f0.y || f1.ty !== f0.ty, `${f0.y}→${f1.y}`);
     record(t.profile, 'segundo dedo solta a esfera sem soltar a direção', s1.bombs >= 1);
-    record(t.profile, 'soltar um dedo preserva o outro (continua andando)', f2.x > f1.x || f2.tx > f1.tx || !f2.alive, `${f1.x},${f1.tx} → ${f2.x},${f2.tx}`);
+    record(t.profile, 'soltar um dedo preserva o outro (direção segue acionada)', stillHeld,
+        `baixo acionado: ${stillHeld}; ${f1.x},${f1.tx} → ${f2.x},${f2.tx}`);
 
     // Rotação durante a partida.
     const before = await snap(page);
@@ -251,11 +287,15 @@ async function mobile (browser, name, device)
         const r = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
         return { canvas: r('#arena-host canvas'), pad: r('#pad'), bomb: r('#bomb-btn'), vw: innerWidth, vh: innerHeight };
     });
-    const sides = geo2.pad.r <= geo2.canvas.l + 1 && geo2.bomb.l >= geo2.canvas.r - 1;
+    // Controles nas laterais E na mesma faixa vertical da arena; arena usando a altura disponível.
+    const sameRow = (a) => a.t < geo2.canvas.b && a.b > geo2.canvas.t;
+    const sides = geo2.pad.r <= geo2.canvas.l + 1 && geo2.bomb.l >= geo2.canvas.r - 1
+        && sameRow(geo2.pad) && sameRow(geo2.bomb) && geo2.canvas.h >= geo2.vh * 0.6;
     record(t.profile, 'paisagem: controles nas laterais', sides, JSON.stringify(geo2));
     const kept = after.phase === before.phase || after.phase === 'paused';
     record(t.profile, 'rotação preserva tempo, placar e posições', kept && after.timeLeftMs <= before.timeLeftMs && after.timeLeftMs > before.timeLeftMs - 2000 && after.fighters.length === 4,
         `tempo ${before.timeLeftMs}→${after.timeLeftMs}`);
+    await checkFill(t, 'paisagem');
     await page.screenshot({ path: path.join(OUT, `${name.replace(/\W+/g, '-')}-paisagem.png`) });
 
     // Toque interrompido (troca de app): limpa comandos e pausa.
@@ -306,13 +346,15 @@ async function engagement (browser)
     record(t.profile, 'modo atração para durante a partida', b0 === (await frame()));
     await page.screenshot({ path: path.join(OUT, 'desafio-inicio.png') });
 
+    await sleep(1500);
+    const zPlay = (await snap(page)).cameraZoom;
     await page.evaluate(() => window.__arena.setSpeed(12));
     const over = await waitFor(page, (x) => x.phase === 'over', 30000, 50);
     await page.evaluate(() => window.__arena.setSpeed(1));
     await sleep(500);
     const z = await snap(page);
     const timeout = over.result && over.result.kind === 'draw' && over.result.reason === 'timeout';
-    record(t.profile, 'câmera lenta com zoom na última queda', timeout || z.cameraZoom > 1.2, `zoom ${z.cameraZoom}`);
+    record(t.profile, 'câmera lenta com zoom na última queda', timeout || z.cameraZoom > zPlay * 1.5, `zoom ${zPlay} → ${z.cameraZoom}`);
     await page.screenshot({ path: path.join(OUT, 'camera-lenta.png') });
 
     await page.waitForSelector('#ov-result:not([hidden])', { timeout: 5000 });
@@ -356,6 +398,8 @@ async function engagement (browser)
         await engagement(browser);
         await mobile(browser, 'iPhone 13 (emulado)', devices['iPhone 13']);
         await mobile(browser, 'Pixel 7 (emulado)', devices['Pixel 7']);
+        await mobile(browser, 'Android estreito 320 px (emulado)', devices['Galaxy S9+']);
+        await mobile(browser, 'Tablet Android (emulado)', devices['Galaxy Tab S4']);
     }
     catch (e)
     {

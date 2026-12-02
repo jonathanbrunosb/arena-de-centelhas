@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { DIFFICULTIES, type Difficulty } from '../core/bot';
 import type { Fighter, HitCause, MatchEvent, MatchResult } from '../core/match';
-import { ARENAS, arenaById, arenaGrid } from '../content/arenas';
+import { ARENAS, arenaById, arenaGrid, prefersVertical } from '../content/arenas';
 import { CHARACTERS, SLOT_STYLES, characterById } from '../content/characters';
 import { BASE_URL } from '../game/assets';
 import { Attract } from './attract';
@@ -18,7 +18,7 @@ type Phase = 'idle' | 'countdown' | 'playing' | 'paused' | 'over';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 
-const DEFAULT_CONFIG: MatchConfig = { mode: 'solo', p1: 'lume', p2: 'nix', arena: 'jardim', bots: 'atento', botCount: 3 };
+const DEFAULT_CONFIG: MatchConfig = { mode: 'solo', p1: 'ivo', p2: 'nacre', arena: 'ilha', bots: 'atento', botCount: 3 };
 
 const REDUCED_MOTION = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -42,6 +42,7 @@ export class App
     private readonly input = new InputHub();
     private readonly sfx = new Sfx();
     private game: Phaser.Game | null = null;
+    private fitCanvas: ((game: Phaser.Game, parent: HTMLElement) => void) | null = null;
     private gameReady: Promise<void> | null = null;
     private session: Session | null = null;
     private config: MatchConfig = load('config', DEFAULT_CONFIG);
@@ -107,16 +108,12 @@ export class App
     {
         const charCard = (name: string, id: string, label: string, tagline: string) =>
             `<label class="opt"><input type="radio" name="${name}" value="${id}" />` +
-            `<span><i class="sprite" data-char="${id}" aria-hidden="true"></i><b>${label}</b><small>${tagline}</small></span></label>`;
+            `<span><img class="portrait" src="${BASE_URL}assets/fighters/${id}-retrato.png" alt="" loading="lazy" /><b>${label}</b><small>${tagline}</small></span></label>`;
 
         for (const group of ['p1', 'p2'])
         {
             $(`.chars[data-name="${group}"]`).innerHTML = CHARACTERS.map((c) => charCard(group, c.id, c.name, c.tagline)).join('');
         }
-        document.querySelectorAll<HTMLElement>('.sprite[data-char]').forEach((el) =>
-        {
-            el.style.backgroundImage = `url("${BASE_URL}assets/fighters/${el.dataset.char}.png")`;
-        });
 
         $('.arenas').innerHTML = ARENAS.map((a) =>
             `<label class="opt"><input type="radio" name="arena" value="${a.id}" />` +
@@ -225,6 +222,7 @@ export class App
     {
         // Áudio só depois de uma interação (Safari/Chrome móveis).
         const unlock = () => this.sfx.unlock();
+        const refreshArena = () => { if (this.game && this.fitCanvas) this.fitCanvas(this.game, $('#arena-host')); };
         window.addEventListener('pointerdown', unlock, { capture: true });
         // Notebook com tela sensível ao toque: mostra os controles no primeiro toque.
         window.addEventListener('pointerdown', (e) =>
@@ -232,7 +230,7 @@ export class App
             if (e.pointerType !== 'touch' || document.documentElement.classList.contains('touch')) return;
             document.documentElement.classList.add('touch');
             this.renderHint();
-            this.game?.scale.refresh();
+            refreshArena();
         }, { capture: true });
         window.addEventListener('keydown', unlock, { capture: true });
 
@@ -317,7 +315,7 @@ export class App
         });
         window.addEventListener('pagehide', () => this.pause('Você saiu da página.'));
 
-        const refresh = () => this.game?.scale.refresh();
+        const refresh = refreshArena;
         window.addEventListener('resize', refresh);
         window.addEventListener('orientationchange', () => { this.input.clear(); setTimeout(refresh, 250); });
         if ('ResizeObserver' in window) new ResizeObserver(refresh).observe($('#arena-wrap'));
@@ -345,7 +343,8 @@ export class App
     {
         if (!this.game)
         {
-            const { createGame } = await import('../game/createGame');
+            const { createGame, fitCanvas } = await import('../game/createGame');
+            this.fitCanvas = fitCanvas;
             this.game = createGame($('#arena-host'));
             const game = this.game;
             this.gameReady = new Promise((resolve) =>
@@ -383,7 +382,9 @@ export class App
         this.phase = 'countdown';
 
         const seed = this.daily ? this.daily.seed : (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
-        const session = new Session(config, this.input, seed);
+        // Arena em pé (11 × 15) quando a área de jogo é mais alta que larga.
+        const area = $('#arena-wrap').getBoundingClientRect();
+        const session = new Session(config, this.input, seed, prefersVertical(area.width, area.height));
         session.speed = this.speed;
         session.onEvents = (ev) => this.onEvents(ev);
         this.session = session;
@@ -400,10 +401,10 @@ export class App
         game.scene.stop('arena');
         game.scene.start('arena', { session });
         game.resume();
-        requestAnimationFrame(() => game.scale.refresh());
+        requestAnimationFrame(() => this.fitCanvas?.(game, $('#arena-host')));
 
         if (this.daily) this.banner(`Desafio de ${dayLabel(this.daily.key)}`, `${arenaById(config.arena).name} · 3 bots ${DIFFICULTIES[config.bots].label.toLowerCase()}`);
-        else this.banner('Prepare-se!', this.touch ? 'Direcional move · ● solta a esfera' : 'Solte a esfera e fuja do raio');
+        else this.banner('Prepare-se!', this.touch ? 'Direcional move · botão da esfera solta' : 'Solte a esfera e fuja do raio');
         this.later(1100, () =>
         {
             if (this.session !== session || this.phase !== 'countdown') return;
@@ -488,7 +489,7 @@ export class App
                     break;
                 case 'sudden-death':
                     this.sfx.play('alarm');
-                    this.banner('Morte súbita!', 'A arena está se fechando: vá para o centro');
+                    this.banner('Morte súbita!', 'A arena se fecha e o pavio encurta: vá para o centro');
                     this.later(1800, () => { if (this.phase === 'playing') this.banner(null); });
                     break;
                 case 'cell-closed': this.sfx.play('thud'); break;
@@ -755,8 +756,10 @@ export class App
             const who = f.kind === 'human' ? '' : ` <span class="who">bot</span>`;
             const name = f.kind === 'human' ? f.name : characterById(f.characterId).name;
             const pw = f.alive ? this.powerText(f) : null;
+            // Em telas estreitas só o rosto (retrato + cor + símbolo) aparece; o nome fica no aria-label.
             return `<li class="chip${f.alive ? '' : ' out'}" style="--c:${st.color}" aria-label="${name}, ${st.label}${f.alive ? '' : ', fora'}${pw ? `, ${pw.label}` : ''}">` +
-                `<span class="sym" aria-hidden="true">${st.glyph}</span>${name}${who}${pw ? pw.html : ''}</li>`;
+                `<span class="face" aria-hidden="true"><img src="${BASE_URL}assets/fighters/${f.characterId}-retrato.png" alt="" /></span>` +
+                `<span class="sym" aria-hidden="true">${st.glyph}</span><span class="nm">${name}</span>${who}${pw ? pw.html : ''}</li>`;
         }).join('');
         this.renderTimer();
     }
@@ -801,7 +804,7 @@ export class App
     {
         let hint: string;
         const items = 'Itens dos blocos: ✦ alcance · ● +1 esfera · » velocidade';
-        if (document.documentElement.classList.contains('coarse-only')) hint = `Segure o direcional e toque ● para soltar a esfera. ${items}`;
+        if (document.documentElement.classList.contains('coarse-only')) hint = `Segure o direcional e toque no botão da esfera para soltá-la. ${items}`;
         else if (this.active.mode === 'local') hint = `J1: WASD + Espaço · J2: Setas + Enter · Esc pausa · ${items}`;
         else hint = `WASD ou setas movem · Espaço ou Enter solta a esfera · Esc pausa · ${items}`;
         $('#hint').textContent = hint;

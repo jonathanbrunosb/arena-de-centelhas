@@ -10,10 +10,15 @@ import { CHARACTERS } from '../content/characters';
  * Usa a mesma simulação do jogo e desenha com canvas 2D (sem carregar o Phaser),
  * com a arte dos PNGs. Para sozinho quando a tela inicial some ou a aba fica oculta.
  */
-const T = 16;
-const FH = 20;
+/** Mesmas medidas de src/game/assets.ts: casa de 16 unidades, arte em alta definição × 4. */
+const Z = 4;
+const T = 16 * Z;
+const FX_PX = 16;
+const FIGHTER_W = 128;
+const FIGHTER_H = 88;
+const BOMB_PX = 64;
 const ARENA_FRAME = { floorA: 0, floorB: 1, wall: 2, block: 3, waterA: 4, waterB: 5, bridge: 6 };
-const FX = { orbA: 0, orbB: 1, flameCenter: 2, shadow: 5 };
+const FX = { flameCenter: 2, shadow: 5 };
 const ITEM_COLORS = { range: '#ff8a3d', bomb: '#3fd8ff', speed: '#a6ff4d' } as const;
 const TILE_COLORS: Record<string, string> = { wall: '#5e4a6e', block: '#c46b3a', water: '#1f7fae', floor: '#d9c7a0' };
 
@@ -124,6 +129,7 @@ export class Attract
         ctx.imageSmoothingEnabled = false;
         const tiles = img(`arenas/${this.canvas.dataset.arena}.png`);
         const fx = img('fx.png');
+        const bomb = img('bomb.png');
         const g = s.grid;
         const now = performance.now();
 
@@ -152,20 +158,21 @@ export class Attract
         for (const it of s.items.values())
         {
             ctx.fillStyle = '#14101e';
-            ctx.fillRect(it.x * T + 3, it.y * T + 3, 10, 10);
+            ctx.fillRect(it.x * T + 3 * Z, it.y * T + 3 * Z, 10 * Z, 10 * Z);
             ctx.fillStyle = ITEM_COLORS[it.kind];
-            ctx.fillRect(it.x * T + 5, it.y * T + 5, 6, 6);
+            ctx.fillRect(it.x * T + 5 * Z, it.y * T + 5 * Z, 6 * Z, 6 * Z);
         }
         for (const b of s.bombs)
         {
             const pulse = Math.floor(now / (b.fuseMs < 600 ? 80 : 200)) % 2;
-            if (fx) ctx.drawImage(fx, (pulse ? FX.orbB : FX.orbA) * T, 0, T, T, b.x * T, b.y * T, T, T);
+            if (bomb) ctx.drawImage(bomb, pulse * BOMB_PX, 0, BOMB_PX, BOMB_PX, b.x * T, b.y * T, T, T);
+            else { ctx.fillStyle = '#ff8a1f'; ctx.beginPath(); ctx.arc(b.x * T + T / 2, b.y * T + T / 2, T / 3, 0, Math.PI * 2); ctx.fill(); }
         }
         this.drawFighters(ctx, s, fx, now);
         for (const fl of s.flames.values())
         {
             ctx.globalAlpha = Math.min(1, fl.ms / (s.rules.flameMs * 0.5));
-            if (fx) ctx.drawImage(fx, FX.flameCenter * T, 0, T, T, fl.x * T, fl.y * T, T, T);
+            if (fx) ctx.drawImage(fx, FX.flameCenter * FX_PX, 0, FX_PX, FX_PX, fl.x * T, fl.y * T, T, T);
             else { ctx.fillStyle = '#ffb347'; ctx.fillRect(fl.x * T, fl.y * T, T, T); }
             ctx.globalAlpha = 1;
         }
@@ -176,28 +183,25 @@ export class Attract
         const order = s.fighters.filter((f) => f.alive).sort((a, b) => (a.y + (a.ty - a.y) * a.progress) - (b.y + (b.ty - b.y) * b.progress));
         for (const f of order)
         {
-            const px = (f.x + (f.tx - f.x) * f.progress) * T;
-            const py = (f.y + (f.ty - f.y) * f.progress) * T;
-            if (fx) ctx.drawImage(fx, FX.shadow * T, 0, T, T, px, py + 6, T, T);
+            // Mesmo enquadramento de ArenaScene.syncFighter, em unidades × Z.
+            const cx = ((f.x + (f.tx - f.x) * f.progress) * 16 + 8) * Z;
+            const feet = ((f.y + (f.ty - f.y) * f.progress) * 16 + 8 + 6) * Z;
+            if (fx) ctx.drawImage(fx, FX.shadow * FX_PX, 0, FX_PX, FX_PX, cx - T / 2, feet - T / 2, T, T);
             const sheet = img(`fighters/${f.characterId}.png`);
             const step = isMoving(f) ? 1 + (Math.floor(now / 130) % 2) : 0;
-            const baseFrame = f.facing === 'up' ? 3 : f.facing === 'down' ? 0 : 6;
-            const top = py + T / 2 + 7 - FH;
+            const frame = (f.facing === 'up' ? 3 : f.facing === 'down' ? 0 : 6) + step;
+            const top = feet + Z - FIGHTER_H;
             if (!sheet)
             {
                 ctx.fillStyle = CHARACTERS.find((c) => c.id === f.characterId)?.color ?? '#fff';
-                ctx.fillRect(px + 3, top + 4, 10, 14);
+                ctx.fillRect(cx - 5 * Z, feet - 16 * Z, 10 * Z, 15 * Z);
                 continue;
             }
-            if (f.facing === 'left')
-            {
-                ctx.save();
-                ctx.translate(px + T, 0);
-                ctx.scale(-1, 1);
-                ctx.drawImage(sheet, (baseFrame + step) * T, 0, T, FH, 0, top, T, FH);
-                ctx.restore();
-            }
-            else ctx.drawImage(sheet, (baseFrame + step) * T, 0, T, FH, px, top, T, FH);
+            ctx.save();
+            ctx.translate(cx, 0);
+            if (f.facing === 'left') ctx.scale(-1, 1);
+            ctx.drawImage(sheet, frame * FIGHTER_W, 0, FIGHTER_W, FIGHTER_H, -FIGHTER_W / 2, top, FIGHTER_W, FIGHTER_H);
+            ctx.restore();
         }
     }
 }

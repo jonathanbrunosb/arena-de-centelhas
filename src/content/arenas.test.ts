@@ -5,7 +5,7 @@ import { idx, isWalkable, tileAt, type ArenaGrid } from '../core/grid';
 import { RULES, msPerTile } from '../core/rules';
 import { createRunner } from '../core/runner';
 import { DIRS, DIR_VEC, type Cell } from '../core/types';
-import { ARENAS, arenaGrid } from './arenas';
+import { ARENAS, arenaGrid, prefersVertical } from './arenas';
 import { CHARACTERS } from './characters';
 
 function neighbors (c: Cell): Cell[]
@@ -33,14 +33,14 @@ function bfs (g: ArenaGrid, from: Cell, passable: (c: Cell) => boolean): Map<num
     return dist;
 }
 
-describe.each(ARENAS.map((a) => [a.id]))('arena %s', (id) =>
+describe.each(ARENAS.flatMap((a) => [[a.id, false], [a.id, true]] as const))('arena %s (em pé: %s)', (id, vertical) =>
 {
-    const g = arenaGrid(id);
+    const g = arenaGrid(id, vertical);
 
-    it(`tem ${RULES.cols}×${RULES.rows}, moldura fechada e quatro inícios em piso`, () =>
+    it('tem o tamanho certo, moldura fechada e quatro inícios em piso', () =>
     {
-        expect(g.cols).toBe(RULES.cols);
-        expect(g.rows).toBe(RULES.rows);
+        expect(g.cols).toBe(vertical ? RULES.rows : RULES.cols);
+        expect(g.rows).toBe(vertical ? RULES.cols : RULES.rows);
         for (let x = 0; x < g.cols; x++)
         {
             expect(tileAt(g, x, 0)).toBe('wall');
@@ -148,62 +148,92 @@ describe('primeira rodada: um humano e um bot', () =>
 {
     it('termina com resultado válido', () =>
     {
-        const r = createRunner(arenaGrid('patio'), [
-            { characterId: 'lume', name: 'Você', kind: 'human' },
-            { characterId: 'nix', name: 'Bot', kind: 'bot' },
+        const r = createRunner(arenaGrid('ilha'), [
+            { characterId: 'ivo', name: 'Você', kind: 'human' },
+            { characterId: 'nacre', name: 'Bot', kind: 'bot' },
         ], { seed: 3 });
         while (!r.state.over) r.step(RULES.stepMs, []);
         expect(['win', 'draw']).toContain(r.state.result?.kind);
     });
 });
 
-describe('arenas jogam de forma diferente', () =>
+describe('identidade das arenas', () =>
 {
-    it('arquipélago tem água (raio atravessa, passagem não) e pátio não', () =>
+    it('Ilha da Lagoa: lagoa central de água cercada de rochas; o raio cruza a lagoa', () =>
     {
-        const water = (id: string) => arenaGrid(id).tiles.filter((t) => t === 'water').length;
-        expect(water('arquipelago')).toBeGreaterThan(10);
-        expect(water('patio')).toBe(0);
-        const g = arenaGrid('arquipelago');
-        const cells = blastCells(g, { id: 0, x: 4, y: 3, range: 2 }).cells;
-        expect(cells.some((c) => c.x === 6 && c.y === 3)).toBe(true); // cruzou o canal em (5,3)
+        const g = arenaGrid('ilha');
+        for (let y = 4; y <= 6; y++) for (let x = 6; x <= 8; x++) expect(tileAt(g, x, y), `${x},${y}`).toBe('water');
+        for (let y = 4; y <= 6; y++) for (const x of [5, 9]) expect(tileAt(g, x, y)).toBe('wall');
+        const cells = blastCells(g, { id: 0, x: 7, y: 3, range: 2 }).cells;
+        expect(cells.some((c) => c.x === 7 && c.y === 5)).toBe(true);
+    });
+
+    it('Platôs Esmeralda: três platôs separados por canais e ligados só pelas pontes', () =>
+    {
+        const g = arenaGrid('platos');
+        for (const x of [5, 9])
+        {
+            for (let y = 1; y <= 9; y++) expect(tileAt(g, x, y), `${x},${y}`).toBe([2, 5, 8].includes(y) ? 'floor' : 'water');
+            for (const y of [2, 5, 8]) expect(g.glyphs[idx(g, x, y)]).toBe('=');
+        }
+    });
+
+    it('Templo Violeta: núcleo 3 × 3 fechado no centro', () =>
+    {
+        const g = arenaGrid('templo');
+        for (let y = 4; y <= 6; y++) for (let x = 6; x <= 8; x++) expect(tileAt(g, x, y)).toBe('wall');
+    });
+
+    it('Arena do Torneio: ringue 3 × 3 livre no centro', () =>
+    {
+        const g = arenaGrid('coliseu');
+        for (let y = 4; y <= 6; y++)
+        {
+            for (let x = 6; x <= 8; x++)
+            {
+                expect(tileAt(g, x, y)).toBe('floor');
+                expect(g.glyphs[idx(g, x, y)]).toBe('=');
+            }
+        }
+    });
+
+    it('cada arena tem um perfil diferente de obstáculos', () =>
+    {
+        const profile = (id: string) =>
+        {
+            const t = arenaGrid(id).tiles;
+            return ['wall', 'block', 'water'].map((k) => t.filter((v) => v === k).length).join('/');
+        };
+        const ids = ['ilha', 'platos', 'templo', 'coliseu'];
+        expect(new Set(ids.map(profile)).size).toBe(ids.length);
     });
 });
 
-describe('identidade dos mapas novos', () =>
+describe('arena em pé', () =>
 {
-    it('Jardim Orbital: pista em anel totalmente livre ligando os quatro inícios', () =>
+    it('é o mesmo mapa girado 90°: mesma quantidade de cada tipo de casa', () =>
     {
-        const g = arenaGrid('jardim');
-        const ring: Cell[] = [];
-        for (let x = 1; x <= 13; x++) ring.push({ x, y: 1 }, { x, y: 9 });
-        for (let y = 2; y <= 8; y++) ring.push({ x: 1, y }, { x: 13, y });
-        for (const c of ring) expect(tileAt(g, c.x, c.y), `${c.x},${c.y}`).toBe('floor');
-        const dist = bfs(g, g.spawns[0], (c) => tileAt(g, c.x, c.y) === 'floor');
-        for (const s of g.spawns) expect(dist.has(idx(g, s.x, s.y))).toBe(true);
-        expect(tileAt(g, 7, 5)).toBe('wall'); // pedra central
+        for (const a of ARENAS)
+        {
+            const count = (vertical: boolean) => ['floor', 'wall', 'block', 'water']
+                .map((k) => arenaGrid(a.id, vertical).tiles.filter((t) => t === k).length).join('/');
+            expect(count(true)).toBe(count(false));
+            const h = arenaGrid(a.id);
+            const v = arenaGrid(a.id, true);
+            // Casa (x, y) da horizontal vai para (rows - 1 - y, x) na vertical.
+            for (let y = 0; y < h.rows; y++)
+            {
+                for (let x = 0; x < h.cols; x++) expect(tileAt(v, h.rows - 1 - y, x)).toBe(tileAt(h, x, y));
+            }
+        }
     });
 
-    it('Terraço Celeste: dois anéis de muros com portões em cruz e centro protegido', () =>
+    it('escolhe a vertical só quando ela dá casas maiores', () =>
     {
-        const g = arenaGrid('terraco');
-        // Anel externo (colunas 2–12, linhas 2–8) e interno (colunas 4–10, linhas 4–6) com portões no meio.
-        const ringOk = (x0: number, x1: number, y0: number, y1: number) =>
-        {
-            for (let x = x0; x <= x1; x++)
-            {
-                for (const y of [y0, y1]) expect(tileAt(g, x, y), `${x},${y}`).toBe(x === 7 ? 'floor' : 'wall');
-            }
-            for (let y = y0 + 1; y < y1; y++)
-            {
-                for (const x of [x0, x1]) expect(tileAt(g, x, y), `${x},${y}`).toBe(y === 5 ? 'floor' : 'wall');
-            }
-        };
-        ringOk(2, 12, 2, 8);
-        ringOk(4, 10, 4, 6);
-        expect(tileAt(g, 7, 5)).toBe('wall'); // centro
-        // Do lado de fora não se entra no miolo sem abrir vasos.
-        const open = bfs(g, g.spawns[0], (c) => tileAt(g, c.x, c.y) === 'floor');
-        expect(open.has(idx(g, 6, 5))).toBe(false);
+        expect(prefersVertical(390, 530)).toBe(true);   // celular em pé
+        expect(prefersVertical(688, 852)).toBe(true);   // tablet em pé
+        expect(prefersVertical(798, 652)).toBe(false);  // tablet deitado
+        expect(prefersVertical(1366, 571)).toBe(false); // notebook
+        expect(prefersVertical(366, 356)).toBe(false);  // área quase quadrada
     });
 });

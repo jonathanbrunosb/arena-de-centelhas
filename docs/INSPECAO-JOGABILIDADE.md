@@ -70,6 +70,24 @@ revanche repete, compartilhar copia texto com link, zoom final, movimento reduzi
 O que medir quando houver jogadores: % que abre o desafio, tentativas por dia, cliques em
 Compartilhar ÷ resultados e visitas com `?desafio=` (indicador direto do efeito do compartilhamento).
 
+## 2c. Integração com as arenas novas da `main`
+
+A `main` trocou as quatro arenas (Ilha da Lagoa, Platôs Esmeralda, Templo Violeta, Arena do Torneio).
+Medição refeita (4 bots Atentos, 30 sementes por arena):
+
+| Arena | Empate por tempo sem itens/morte súbita | Com itens + morte súbita | + pavio 55% na morte súbita (entregue) |
+|---|---|---|---|
+| Ilha da Lagoa | 63% | 57% | 43% |
+| Platôs Esmeralda | 83% | 23% | 17% |
+| Templo Violeta | 87% | 60% | 40% |
+| Arena do Torneio | 70% | 60% | 10% |
+| **Média** | **76%** | **50%** | **28%** |
+
+Nas arenas novas o centro tem água ou muros, e os bots se esquivam bem no espaço que sobra. Por isso
+a morte súbita agora também encurta o pavio das esferas soltas nela (`suddenDeathFuse`, 55%): fugir fica
+mais difícil e o duelo final se resolve. O aviso "A arena se fecha e o pavio encurta" aparece na faixa.
+Lacuna: Ilha e Templo ainda empatam em ~40% das rodadas só de bots (bots separados pelo centro).
+
 ## 3. Backlog priorizado (o que ainda falta)
 
 Itens 1, 2, 3 e 8 entregues na 0.3.0 (seção 2b); a tabela fica como registro da priorização.
