@@ -279,6 +279,73 @@ async function mobile (browser, name, device)
     await t.ctx.close();
 }
 
+
+/** Modo atração, desafio do dia, câmera lenta final e compartilhar. */
+async function engagement (browser)
+{
+    const t = await open(browser, 'retenção 1280×720', { viewport: { width: 1280, height: 720 }, permissions: ['clipboard-read', 'clipboard-write'] });
+    const { page } = t;
+    const frame = () => page.$eval('#attract', (c) => c.toDataURL());
+
+    await sleep(600);
+    const a0 = await frame();
+    await sleep(900);
+    const a1 = await frame();
+    record(t.profile, 'modo atração: bots jogando atrás da tela inicial', a0 !== a1);
+    await page.screenshot({ path: path.join(OUT, 'inicio-modo-atracao.png') });
+    const info = await page.textContent('#daily-info');
+    record(t.profile, 'botão do desafio mostra arena e nível', /bots (atentos|afiados)/.test(info), info);
+
+    await page.click('#btn-daily');
+    const s0 = await waitFor(page, (x) => x.phase === 'countdown' || x.phase === 'playing');
+    await page.waitForSelector('#banner:not([hidden])', { timeout: 10000 });
+    const banner = await page.textContent('#banner');
+    record(t.profile, 'desafio do dia começa com 3 bots e faixa do dia', s0.fighters.length === 4 && /Desafio de/.test(banner) && !!s0.daily, banner);
+    const b0 = await frame();
+    await sleep(500);
+    record(t.profile, 'modo atração para durante a partida', b0 === (await frame()));
+    await page.screenshot({ path: path.join(OUT, 'desafio-inicio.png') });
+
+    await page.evaluate(() => window.__arena.setSpeed(12));
+    const over = await waitFor(page, (x) => x.phase === 'over', 30000, 50);
+    await page.evaluate(() => window.__arena.setSpeed(1));
+    await sleep(500);
+    const z = await snap(page);
+    const timeout = over.result && over.result.kind === 'draw' && over.result.reason === 'timeout';
+    record(t.profile, 'câmera lenta com zoom na última queda', timeout || z.cameraZoom > 1.2, `zoom ${z.cameraZoom}`);
+    await page.screenshot({ path: path.join(OUT, 'camera-lenta.png') });
+
+    await page.waitForSelector('#ov-result:not([hidden])', { timeout: 5000 });
+    await sleep(700);
+    const line = await page.textContent('#result-streak');
+    record(t.profile, 'resultado registra a tentativa do desafio', /Desafio de .*tentativa 1/.test(line), line);
+    await page.click('#btn-share');
+    await sleep(300);
+    const msg = await page.textContent('#share-msg');
+    const clip = await page.evaluate(() => navigator.clipboard.readText().catch(() => ''));
+    record(t.profile, 'compartilhar copia o texto do desafio com link', /Desafio de/.test(clip) && /desafio=\d{4}-\d{2}-\d{2}/.test(clip) && /copiado|Compartilhado/.test(msg), clip.split('\n').join(' | '));
+    await page.screenshot({ path: path.join(OUT, 'desafio-resultado.png') });
+
+    await page.click('#btn-rematch');
+    const r = await waitFor(page, (x) => x.phase === 'countdown' || x.phase === 'playing');
+    record(t.profile, 'revanche repete o mesmo desafio', r.daily === s0.daily && r.timeLeftMs > 89000);
+    await page.keyboard.press('Escape');
+    await page.click('#btn-quit');
+    await sleep(300);
+    const status = await page.textContent('#daily-status');
+    record(t.profile, 'tela inicial mostra a situação do desafio de hoje', /tentativa|Vencido/.test(status), status);
+    record(t.profile, 'sem erros no console', t.errors.length === 0, t.errors.join(' | '));
+    await t.ctx.close();
+
+    const rm = await open(browser, 'movimento reduzido', { viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
+    await sleep(1200);
+    const still0 = await rm.page.$eval('#attract', (c) => c.toDataURL());
+    await sleep(600);
+    const still1 = await rm.page.$eval('#attract', (c) => c.toDataURL());
+    record(rm.profile, 'modo atração fica parado com movimento reduzido', still0 === still1 && rm.errors.length === 0, rm.errors.join(' | '));
+    await rm.ctx.close();
+}
+
 (async () =>
 {
     const browser = await chromium.launch();
@@ -286,6 +353,7 @@ async function mobile (browser, name, device)
     {
         await desktop(browser);
         await localTwo(browser);
+        await engagement(browser);
         await mobile(browser, 'iPhone 13 (emulado)', devices['iPhone 13']);
         await mobile(browser, 'Pixel 7 (emulado)', devices['Pixel 7']);
     }

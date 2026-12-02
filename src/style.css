@@ -383,3 +383,26 @@ html.coarse-only .desktop-only { display: none; }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Desafio do dia */
+.btn.daily { display: grid; gap: 2px; height: auto; min-height: 56px; padding: 8px 18px; line-height: 1.2; border-color: #ffd23f88; }
+.btn.daily small { font-size: 0.78rem; font-weight: 500; color: var(--muted); }
+.btn.daily .daily-status { color: #ffd23f; }
+.r-share { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; min-height: 0; }
+.r-share:has(#btn-share[hidden]) { display: none; }
+.btn.small { min-height: 36px; height: 36px; padding: 0 14px; font-size: 0.85rem; }
+#share-msg { font-size: 0.8rem; }
+
+/* Modo atração: rodada de bots atrás da tela inicial */
+#scr-title { position: relative; overflow: hidden; }
+.attract {
+    position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; object-fit: cover;
+    image-rendering: pixelated; opacity: 0.38; pointer-events: none; z-index: 0;
+    filter: saturate(1.1);
+}
+#scr-title::after {
+    content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background: radial-gradient(ellipse at center, var(--bg, #140d24) 0%, transparent 55%), linear-gradient(transparent 60%, #140d24cc);
+    opacity: 0.85;
+}
+#scr-title .title-card { position: relative; z-index: 1; }

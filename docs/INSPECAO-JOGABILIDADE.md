@@ -1,6 +1,6 @@
 # Inspeção de jogabilidade e retenção — Arena de Centelhas
 
-Data: 02/12/2026 · Versão inspecionada: 0.1.0 · Versão entregue: 0.2.0
+Data: 02/12/2026 · Versão inspecionada: 0.1.0 · Entregas: 0.2.0 e 0.3.0 (seção 2b)
 
 Objetivo: achar o que faz o jogador largar a partida (ou não voltar) e corrigir primeiro o que
 tem maior impacto por esforço. As conclusões vêm de leitura do código inteiro e de **480 rodadas
@@ -54,7 +54,25 @@ Um teste de regressão (`src/content/arenas.test.ts`) trava o índice de empates
 Verificação: 72 testes automatizados, typecheck, build e 42/42 verificações de navegador
 (notebook, dupla, iPhone 13 e Pixel 7 emulados) sem erros no console.
 
+## 2b. Segunda entrega (0.3.0): o laço "ver → jogar → momento marcante → compartilhar → voltar"
+
+| Item do backlog | Implementação | Onde |
+|---|---|---|
+| 1. Desafio do dia | Semente da data local (FNV-1a) define arena, nível (Atentos ou Afiados) e toda a partida; tentativas, 1ª vitória e melhor tempo guardados no aparelho; revanche repete o desafio | `src/app/daily.ts` |
+| 2. Compartilhar resultado | Web Share no celular, cópia no computador; texto com tempo, derrubadas, itens, ordem de queda (▲🏆 ■✔ ●✖) e link `?desafio=` | `src/app/share.ts` |
+| 3. Modo atração | Quatro bots Afiados jogam rodadas de 50 s com a arte real atrás da tela inicial, em canvas 2D (o Phaser continua carregando só ao jogar); para fora da tela inicial, com aba oculta e fica parado com movimento reduzido | `src/app/attract.ts` |
+| 8. Clímax da última queda | Câmera lenta (30%), clarão e zoom de 2,2× na casa da última queda, limitado à arena; o resultado espera 1,7 s | `src/game/ArenaScene.ts` |
+
+Verificação: 78 testes automatizados (inclui reprodutibilidade do desafio pela semente) e 53/53
+verificações de navegador (11 novas: modo atração anima e para, desafio começa, registra tentativa,
+revanche repete, compartilhar copia texto com link, zoom final, movimento reduzido).
+
+O que medir quando houver jogadores: % que abre o desafio, tentativas por dia, cliques em
+Compartilhar ÷ resultados e visitas com `?desafio=` (indicador direto do efeito do compartilhamento).
+
 ## 3. Backlog priorizado (o que ainda falta)
+
+Itens 1, 2, 3 e 8 entregues na 0.3.0 (seção 2b); a tabela fica como registro da priorização.
 
 Pontuação ICE: Impacto × Confiança ÷ Esforço (1 a 5 cada). Esforço considera a base atual.
 

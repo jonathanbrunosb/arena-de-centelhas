@@ -104,6 +104,9 @@ export class ArenaScene extends Phaser.Scene
     private items = new Map<number, Phaser.GameObjects.Graphics>();
     private warn!: Phaser.GameObjects.Graphics;
     private clock = 0;
+    /** Câmera lenta da última queda: fração da velocidade visual (1 = normal). */
+    private slow = 1;
+    private lastHit: { x: number; y: number } | null = null;
 
     constructor ()
     {
@@ -121,6 +124,8 @@ export class ArenaScene extends Phaser.Scene
         this.flames = new Map();
         this.items = new Map();
         this.views = [];
+        this.slow = 1;
+        this.lastHit = null;
     }
 
     create (): void
@@ -183,6 +188,9 @@ export class ArenaScene extends Phaser.Scene
         }
 
         this.warn = this.add.graphics().setDepth(depthFor(g.rows, 0));
+        // A câmera pode ter ficado com zoom da rodada anterior.
+        this.tweens.timeScale = 1;
+        this.cameras.main.setZoom(1).setScroll(0, 0).setBounds(0, 0, g.cols * TILE, g.rows * TILE);
         this.syncAll();
         this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.session.onEvents = null; });
     }
@@ -203,7 +211,7 @@ export class ArenaScene extends Phaser.Scene
                 this.acc -= step;
             }
         }
-        if (session.state.over) settleAfterEnd(session.state, dt);
+        if (session.state.over) settleAfterEnd(session.state, dt * this.slow);
         this.syncAll();
     }
 
@@ -216,7 +224,13 @@ export class ArenaScene extends Phaser.Scene
             switch (e.type)
             {
                 case 'block-destroyed': this.breakBlock(e.x, e.y); break;
-                case 'eliminated': this.eliminate(e.fighterId, e.x, e.y); break;
+                case 'eliminated':
+                    this.eliminate(e.fighterId, e.x, e.y);
+                    this.lastHit = { x: e.x, y: e.y };
+                    break;
+                case 'match-over':
+                    if (this.lastHit && !(e.result.kind === 'draw' && e.result.reason === 'timeout')) this.climax(this.lastHit);
+                    break;
                 case 'explosion':
                     if (!REDUCED_MOTION) this.cameras.main.shake(120, 0.006);
                     break;
@@ -249,6 +263,26 @@ export class ArenaScene extends Phaser.Scene
             const a = (Math.PI * 2 * i) / 6;
             this.tweens.add({ targets: d, x: b.x + Math.cos(a) * 10, y: b.y + Math.sin(a) * 8 - 4, alpha: 0, duration: 380, onComplete: () => d.destroy() });
         }
+    }
+
+    /**
+     * Fim da rodada por eliminação: câmera lenta, clarão e zoom na casa da
+     * última queda. O resultado aparece depois (App espera ~1,7 s).
+     */
+    private climax (c: { x: number; y: number }): void
+    {
+        if (REDUCED_MOTION) return;
+        const cam = this.cameras.main;
+        const cx = c.x * TILE + TILE / 2;
+        const cy = c.y * TILE + TILE / 2;
+        this.slow = 0.3;
+        this.tweens.timeScale = 0.3;
+        cam.flash(160, 255, 255, 255);
+        cam.zoomTo(2.2, 650, 'Sine.easeOut');
+        cam.pan(cx, cy, 650, 'Sine.easeOut');
+        // Anel de impacto que se expande devagar.
+        const ring = this.add.circle(cx, cy, 4).setStrokeStyle(1, 0xffffff, 1).setDepth(depthFor(c.y, 9));
+        this.tweens.add({ targets: ring, scale: 4, alpha: 0, duration: 420, onComplete: () => ring.destroy() });
     }
 
     /** Brilho curto: item coletado (sobe) ou queimado (espalha). */

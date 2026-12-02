@@ -1,3 +1,17 @@
+# Relatório de testes — versão 0.3.0 (02/12/2026)
+
+Desafio do dia, compartilhar resultado, modo atração e câmera lenta final.
+
+- **Automatizados (Vitest): 78/78** — os 72 anteriores + desafio do dia (data → chave, mesma data =
+  mesmo desafio, variedade em 30 dias, mesma semente reproduz a partida, registro de tentativas) e
+  texto de compartilhamento (vitória no desafio, derrota com ✔ para quem ficou de pé).
+- **Navegador: 53/53** — os 42 anteriores + perfil *retenção 1280×720* (modo atração anima na tela
+  inicial e para na partida, desafio com 3 bots e faixa do dia, zoom > 1,2× na última queda, resultado
+  com a tentativa, compartilhar copia texto com `?desafio=`, revanche repete o desafio, situação na
+  tela inicial, 0 erros) e *movimento reduzido* (modo atração parado).
+
+---
+
 # Relatório de testes — versão 0.2.0 (02/12/2026)
 
 Itens, morte súbita, autoria das eliminações e sequência de vitórias (detalhes e métricas em

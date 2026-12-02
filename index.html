@@ -18,11 +18,17 @@
 
         <!-- Tela inicial -->
         <section id="scr-title" class="screen" aria-labelledby="title-h">
+            <canvas id="attract" class="attract" aria-hidden="true"></canvas>
             <div class="title-card">
                 <img class="title-orb" src="/apple-touch-icon.png" alt="" width="88" height="88" />
                 <h1 id="title-h">Arena de Centelhas</h1>
                 <p class="tagline">Solte a esfera, fuja do raio e seja o último de pé.</p>
                 <button id="btn-play" class="btn primary big" type="button">Jogar</button>
+                <button id="btn-daily" class="btn daily" type="button" aria-describedby="daily-info daily-status">
+                    <b>⚡ Desafio do dia</b>
+                    <small id="daily-info"></small>
+                    <small id="daily-status" class="daily-status"></small>
+                </button>
                 <p id="title-stats" class="title-stats" hidden></p>
                 <p class="keys-hint desktop-only">Enter confirma · Tab navega · Esc pausa</p>
                 <p class="credits-link"><a href="https://github.com/jonathanbrunosb/arena-de-centelhas" rel="noopener">Código aberto (MIT)</a></p>
@@ -127,6 +133,10 @@
                         <h2 id="result-h" tabindex="-1"></h2>
                         <p id="result-sub" class="muted"></p>
                         <p id="result-streak" class="streak" hidden></p>
+                        <div class="r-share">
+                            <button id="btn-share" class="btn small" type="button" hidden>Compartilhar resultado</button>
+                            <span id="share-msg" class="muted" aria-live="polite"></span>
+                        </div>
                     </div>
                     <figure class="r-map">
                         <canvas id="result-map" width="150" height="110" role="img" aria-label="Mapa com as casas onde cada lutador foi atingido"></canvas>

@@ -4,9 +4,12 @@ import type { Fighter, HitCause, MatchEvent, MatchResult } from '../core/match';
 import { ARENAS, arenaById, arenaGrid } from '../content/arenas';
 import { CHARACTERS, SLOT_STYLES, characterById } from '../content/characters';
 import { BASE_URL } from '../game/assets';
+import { Attract } from './attract';
 import { Sfx } from './audio';
 import { InputHub } from './input';
 import { Session, botRange, type MatchConfig, type Mode } from './session';
+import { dailyChallenge, dailyConfig, dayKey, dayLabel, recordDaily, type DailyChallenge, type DailyRecord } from './daily';
+import { mmss, shareOrCopy, shareText } from './share';
 import { EMPTY_STATS, recordRound, streakLine, type Outcome, type Stats } from './stats';
 import { load, save } from './storage';
 
@@ -16,6 +19,8 @@ type Phase = 'idle' | 'countdown' | 'playing' | 'paused' | 'over';
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 
 const DEFAULT_CONFIG: MatchConfig = { mode: 'solo', p1: 'lume', p2: 'nix', arena: 'jardim', bots: 'atento', botCount: 3 };
+
+const REDUCED_MOTION = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const TILE_COLORS: Record<string, string> = { wall: '#5e4a6e', block: '#c46b3a', water: '#1f7fae', floor: '#d9c7a0' };
 
@@ -45,6 +50,13 @@ export class App
     private kills: number[] = [];
     private lastHits = new Map<number, { cause: HitCause; by: number | null }>();
     private stats: Stats = load('stats', { ...EMPTY_STATS });
+    /** Desafio do dia em andamento (null = partida montada pelo jogador). */
+    private daily: DailyChallenge | null = null;
+    private dailyRec: DailyRecord | null = load<DailyRecord | null>('daily', null);
+    /** Configuração da rodada atual (a do desafio ou a do formulário). */
+    private active: MatchConfig = this.config;
+    private lastShare = '';
+    private readonly attract = new Attract($<HTMLCanvasElement>('#attract'));
     private timers: number[] = [];
     private readonly speed = Math.min(10, Math.max(1, Number(new URLSearchParams(location.search).get('vel')) || 1));
     private readonly touch: boolean;
@@ -63,6 +75,7 @@ export class App
         this.renderMute();
         this.renderTitleStats();
         this.show('title');
+        if (new URLSearchParams(location.search).has('desafio')) $('#btn-daily').focus();
         this.exposeDebug();
     }
 
@@ -75,9 +88,12 @@ export class App
         $('#scr-title').hidden = screen !== 'title';
         $('#scr-setup').hidden = screen !== 'setup';
         $('#scr-game').hidden = screen !== 'game';
+        if (screen === 'title' && !document.hidden) this.attract.start();
+        else this.attract.stop();
         if (screen === 'title')
         {
             this.renderTitleStats();
+            this.renderDaily();
             $('#btn-play').focus();
         }
         if (screen === 'setup')
@@ -221,6 +237,13 @@ export class App
         window.addEventListener('keydown', unlock, { capture: true });
 
         $('#btn-play').addEventListener('click', () => { this.sfx.play('click'); this.show('setup'); });
+        $('#btn-daily').addEventListener('click', () =>
+        {
+            this.sfx.play('click');
+            this.daily = dailyChallenge(dayKey(new Date()));
+            void this.startMatch();
+        });
+        $('#btn-share').addEventListener('click', () => void this.share());
         $('#btn-back').addEventListener('click', () => this.show('title'));
 
         const form = $<HTMLFormElement>('#setup-form');
@@ -229,6 +252,7 @@ export class App
         {
             e.preventDefault();
             this.config = this.readForm();
+            this.daily = null;
             save('config', this.config);
             this.sfx.play('click');
             void this.startMatch();
@@ -283,8 +307,10 @@ export class App
         });
         document.addEventListener('visibilitychange', () =>
         {
+            if (!document.hidden && this.screen === 'title') this.attract.start();
             if (document.hidden)
             {
+                this.attract.stop();
                 this.input.clear();
                 this.pause('Você saiu da aba.');
             }
@@ -348,14 +374,16 @@ export class App
         this.clearTimers();
         this.input.clear();
         this.input.enabled = false;
-        this.input.twoPlayers = this.config.mode === 'local';
+        const config = this.daily ? dailyConfig(this.daily, this.config.p1) : this.config;
+        this.active = config;
+        this.input.twoPlayers = config.mode === 'local';
         $('#ov-pause').hidden = true;
         $('#ov-result').hidden = true;
         this.show('game');
         this.phase = 'countdown';
 
-        const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
-        const session = new Session(this.config, this.input, seed);
+        const seed = this.daily ? this.daily.seed : (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
+        const session = new Session(config, this.input, seed);
         session.speed = this.speed;
         session.onEvents = (ev) => this.onEvents(ev);
         this.session = session;
@@ -364,7 +392,7 @@ export class App
         this.lastHits.clear();
         this.renderHud();
         this.renderHint();
-        $('#arena-wrap').style.background = arenaById(this.config.arena).sky;
+        $('#arena-wrap').style.background = arenaById(config.arena).sky;
         $('#arena-host').focus({ preventScroll: true });
 
         const game = await this.ensureGame();
@@ -374,7 +402,8 @@ export class App
         game.resume();
         requestAnimationFrame(() => game.scale.refresh());
 
-        this.banner('Prepare-se!', this.touch ? 'Direcional move · ● solta a esfera' : 'Solte a esfera e fuja do raio');
+        if (this.daily) this.banner(`Desafio de ${dayLabel(this.daily.key)}`, `${arenaById(config.arena).name} · 3 bots ${DIFFICULTIES[config.bots].label.toLowerCase()}`);
+        else this.banner('Prepare-se!', this.touch ? 'Direcional move · ● solta a esfera' : 'Solte a esfera e fuja do raio');
         this.later(1100, () =>
         {
             if (this.session !== session || this.phase !== 'countdown') return;
@@ -421,6 +450,7 @@ export class App
     private quitToMenu (to: 'title' | 'setup'): void
     {
         this.clearTimers();
+        this.daily = null;
         this.phase = 'idle';
         this.input.enabled = false;
         this.input.clear();
@@ -476,7 +506,9 @@ export class App
         if (this.session) this.session.running = false;
         this.renderHud();
         const session = this.session;
-        this.later(900, () =>
+        // Espera o fim da câmera lenta da última queda (ver ArenaScene.climax).
+        const climax = !REDUCED_MOTION && !(result.kind === 'draw' && result.reason === 'timeout');
+        this.later(climax ? 1700 : 900, () =>
         {
             if (this.session !== session || !session) return;
             this.showResult(result, session);
@@ -517,7 +549,9 @@ export class App
             sound = 'lose';
         }
         this.sfx.play(sound);
-        this.renderStreak(result, session);
+        if (this.daily) this.renderDailyResult(result, session);
+        else this.renderStreak(result, session);
+        this.prepareShare(result, session);
 
         const order = [...s.fighters].sort((a, b) =>
         {
@@ -577,6 +611,83 @@ export class App
         el.classList.toggle('best', rec.newBest);
         el.hidden = false;
         if (rec.newBest) this.sfx.play('record');
+    }
+
+    private humanWon (result: MatchResult, session: Session): boolean
+    {
+        return result.kind === 'win' && session.state.fighters[result.winnerId].kind === 'human';
+    }
+
+    private renderDailyResult (result: MatchResult, session: Session): void
+    {
+        const d = this.daily!;
+        const won = this.humanWon(result, session);
+        this.dailyRec = recordDaily(this.dailyRec, d.key, won, session.state.elapsedMs);
+        save('daily', this.dailyRec);
+        const r = this.dailyRec;
+        const el = $('#result-streak');
+        el.classList.toggle('best', won && r.bestMs === session.state.elapsedMs);
+        el.textContent = won
+            ? `Desafio de ${dayLabel(d.key)}: vitória em ${mmss(session.state.elapsedMs)} na tentativa ${r.attempts}` +
+              (r.bestMs !== null && r.bestMs < session.state.elapsedMs ? ` · melhor ${mmss(r.bestMs)}` : '')
+            : `Desafio de ${dayLabel(d.key)}: tentativa ${r.attempts}` +
+              (r.bestMs !== null ? ` · melhor vitória ${mmss(r.bestMs)}` : ' · ainda sem vitória');
+        el.hidden = false;
+    }
+
+    /** Texto para compartilhar: vitória de um humano ou qualquer resultado do desafio do dia. */
+    private prepareShare (result: MatchResult, session: Session): void
+    {
+        const s = session.state;
+        const won = this.humanWon(result, session);
+        const btn = $<HTMLButtonElement>('#btn-share');
+        $('#share-msg').textContent = '';
+        btn.hidden = !won && !this.daily;
+        if (btn.hidden) return;
+        const me = won ? s.fighters[(result as { winnerId: number }).winnerId] : s.fighters.find((f) => f.kind === 'human')!;
+        const order = [...s.fighters].sort((a, b) =>
+        {
+            if (a.alive !== b.alive) return a.alive ? -1 : 1;
+            return (b.eliminatedAtMs ?? 0) - (a.eliminatedAtMs ?? 0);
+        });
+        const url = new URL(location.pathname, location.origin);
+        if (this.daily) url.searchParams.set('desafio', this.daily.key);
+        this.lastShare = shareText({
+            won,
+            elapsedMs: s.elapsedMs,
+            kills: this.kills[me.id] ?? 0,
+            items: me.items,
+            arenaName: arenaById(session.config.arena).name,
+            botCount: s.fighters.filter((f) => f.kind === 'bot').length,
+            botLabel: DIFFICULTIES[session.config.bots].label,
+            daily: this.daily && this.dailyRec ? { key: this.daily.key, attempt: this.dailyRec.attempts } : null,
+            streak: !this.daily && session.config.mode === 'solo' ? this.stats.streak : 0,
+            order: order.map((f) => ({
+                slot: f.slot,
+                state: !f.alive ? 'out' as const : result.kind === 'win' && result.winnerId === f.id ? 'won' as const : 'standing' as const,
+            })),
+            url: url.toString(),
+        });
+    }
+
+    private async share (): Promise<void>
+    {
+        if (!this.lastShare) return;
+        const how = await shareOrCopy(this.lastShare);
+        const msg = how === 'copied' ? 'Texto copiado: cole onde quiser.' : how === 'shared' ? 'Compartilhado!' : 'Não deu para compartilhar aqui.';
+        $('#share-msg').textContent = msg;
+    }
+
+    /** Botão do desafio do dia na tela inicial: arena, nível e situação de hoje. */
+    private renderDaily (): void
+    {
+        const d = dailyChallenge(dayKey(new Date()));
+        const r = this.dailyRec && this.dailyRec.key === d.key ? this.dailyRec : null;
+        let status = 'Mesma partida para todos hoje';
+        if (r?.bestMs != null) status = `✔ Vencido em ${mmss(r.bestMs)} · ${r.attempts} tentativa${r.attempts > 1 ? 's' : ''}`;
+        else if (r) status = `${r.attempts} tentativa${r.attempts > 1 ? 's' : ''} · ainda sem vitória`;
+        $('#daily-info').textContent = `${arenaById(d.arena).name} · 3 bots ${DIFFICULTIES[d.bots].label.toLowerCase()}`;
+        $('#daily-status').textContent = status;
     }
 
     private renderTitleStats (): void
@@ -691,7 +802,7 @@ export class App
         let hint: string;
         const items = 'Itens dos blocos: ✦ alcance · ● +1 esfera · » velocidade';
         if (document.documentElement.classList.contains('coarse-only')) hint = `Segure o direcional e toque ● para soltar a esfera. ${items}`;
-        else if (this.config.mode === 'local') hint = `J1: WASD + Espaço · J2: Setas + Enter · Esc pausa · ${items}`;
+        else if (this.active.mode === 'local') hint = `J1: WASD + Espaço · J2: Setas + Enter · Esc pausa · ${items}`;
         else hint = `WASD ou setas movem · Espaço ou Enter solta a esfera · Esc pausa · ${items}`;
         $('#hint').textContent = hint;
     }
@@ -726,6 +837,8 @@ export class App
                     bombs: s?.bombs.length ?? 0,
                     fighters: s?.fighters.map((f) => ({ id: f.id, kind: f.kind, alive: f.alive, x: f.x, y: f.y, tx: f.tx, ty: f.ty, hitCell: f.hitCell })) ?? [],
                     missingArt: this.game?.registry.get('missing-art') ?? null,
+                    cameraZoom: this.game?.scene.getScene('arena')?.cameras?.main?.zoom ?? null,
+                    daily: this.daily?.key ?? null,
                 };
             },
             setSpeed: (n: number) => { if (this.session) this.session.speed = Math.min(20, Math.max(0.25, n)); },

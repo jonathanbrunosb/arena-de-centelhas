@@ -9,6 +9,14 @@ sem conta, sem servidor e sem serviços pagos. Os bots são algoritmos locais.
 ## Como jogar
 
 - Toque/clique em **Jogar**, monte a partida (quem joga, lutadores, bots e arena) e **Começar**.
+- Ou toque em **⚡ Desafio do dia**: a mesma partida para todos no dia (arena, nível dos bots, itens e
+  decisões dos bots vêm de uma semente da data local). O jogo guarda tentativas e melhor tempo; a revanche
+  repete o desafio. O link `?desafio=AAAA-MM-DD` abre o jogo com o desafio em destaque.
+- **Compartilhar resultado** (depois de vencer ou em qualquer tentativa do desafio): usa o compartilhamento
+  do celular ou copia um texto curto com tempo, derrubadas, itens, ordem de queda e o link. Não envia nada
+  a servidor nenhum.
+- Atrás da tela inicial, quatro bots jogam rodadas curtas de verdade (parado com *movimento reduzido*).
+- Quando a rodada acaba com uma queda, a câmera desacelera e aproxima da casa da última queda.
 - Solte a esfera, saia do alcance do raio (2 casas em cruz) e derrube os adversários.
 - O raio para em paredes, atravessa água e quebra só o primeiro bloco de cada direção.
 - Arenas: **Jardim Orbital** (pista em anel aberta, pedras em V — partidas de perseguição),
@@ -154,10 +162,10 @@ testes continuam iguais e o Phaser pode usar o JSON só para decoração.
 - Arenas: 4 de 12 prontas (Jardim Orbital, Terraço Celeste, Pátio das Lanternas,
   Arquipélago das Marés). Faltam 8.
 - Arte inspirada em franquias só entra com autorização do titular (veja `CREDITS.md`).
-- Itens e morte súbita: prontos (versão 0.2.0).
+- Itens e morte súbita: prontos (0.2.0). Desafio do dia, compartilhar, modo atração e câmera lenta
+  final: prontos (0.3.0).
 - Próximas oportunidades, priorizadas com dados: `docs/INSPECAO-JOGABILIDADE.md`
-  (desafio diário com semente fixa, compartilhar resultado, modo atração na tela inicial,
-  vingança dos eliminados na dupla, gamepad, melhor de 3).
+  (vingança dos eliminados na dupla, gamepad, melhor de 3, escada de dificuldade).
 
 ## Arte, direitos e referências
 
