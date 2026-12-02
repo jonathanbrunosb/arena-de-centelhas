@@ -82,6 +82,15 @@
                     <div class="options row arenas"></div>
                 </fieldset>
 
+                <fieldset id="fs-format" class="group">
+                    <legend><span class="step" aria-hidden="true"></span> Formato</legend>
+                    <div class="options row">
+                        <label class="opt"><input type="radio" name="bestOf" value="1" checked /><span><b>Rodada única</b><small>revanche na hora</small></span></label>
+                        <label class="opt"><input type="radio" name="bestOf" value="3" /><span><b>Melhor de 3</b><small>leva quem vencer 2</small></span></label>
+                        <label class="opt"><input type="radio" name="bestOf" value="5" /><span><b>Melhor de 5</b><small>leva quem vencer 3</small></span></label>
+                    </div>
+                </fieldset>
+
                 <div class="actions">
                     <p id="setup-summary" class="summary" aria-live="polite"></p>
                     <button id="btn-back" class="btn" type="button">Voltar</button>
@@ -132,6 +141,7 @@
                     <div class="r-head">
                         <h2 id="result-h" tabindex="-1"></h2>
                         <p id="result-sub" class="muted"></p>
+                        <p id="result-series" class="series-line" hidden></p>
                         <p id="result-streak" class="streak" hidden></p>
                         <div class="r-share">
                             <button id="btn-share" class="btn small" type="button" hidden>Compartilhar resultado</button>

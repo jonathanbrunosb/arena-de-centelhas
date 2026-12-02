@@ -116,9 +116,21 @@ o que abre o uso em TV/tablet no sofá.
 Limite: testado com controle simulado no Chromium; falta conferir com controles físicos (Xbox e
 DualSense, por USB e Bluetooth) e no Safari, que só expõe o controle depois do primeiro botão.
 
+## 2f. Melhor de 3/5 (0.6.0)
+
+Item 5 do backlog. Nova etapa *Formato* (rodada única, melhor de 3, melhor de 5). A série é uma camada
+pura acima da rodada (`src/app/series.ts`): vitórias por posição, empates sem ponto, campeão ao chegar
+a ⌈N/2⌉. A escalação dos bots usa uma semente fixa da série (mesmos adversários em todas as rodadas).
+Como a rodada precisa de um vencedor, numa série o solo não termina quando você cai: os bots decidem o
+ponto em 3× (sem acelerar se houver espírito da vingança em jogo). No solo, a sequência de vitórias
+conta séries vencidas; o texto compartilhado inclui o placar da série.
+
+Por que importa: transforma a revanche avulsa em um objetivo de sessão (2–5 rodadas seguidas) e dá
+virada e rivalidade ao modo dupla. Indicador a acompanhar: rodadas por sessão.
+
 ## 3. Backlog priorizado (o que ainda falta)
 
-Itens 1, 2, 3 e 8 entregues na 0.3.0 (seção 2b) o item 4 na 0.4.0 (seção 2d) e o item 7 na 0.5.0 (seção 2e); a tabela fica como registro da priorização.
+Itens 1, 2, 3 e 8 entregues na 0.3.0 (seção 2b) o item 4 na 0.4.0 (seção 2d) o item 7 na 0.5.0 (seção 2e) e o item 5 na 0.6.0 (seção 2f); a tabela fica como registro da priorização.
 
 Pontuação ICE: Impacto × Confiança ÷ Esforço (1 a 5 cada). Esforço considera a base atual.
 

@@ -320,6 +320,72 @@ async function mobile (browser, name, device)
 }
 
 
+/** Série melhor de 3: placar, mesmos bots, próxima rodada, nova série; rodada segue depois que você cai. */
+async function bestOfThree (browser)
+{
+    const t = await open(browser, 'melhor de 3', { viewport: { width: 1366, height: 768 } });
+    const { page } = t;
+    await page.evaluate(() => localStorage.setItem('arena-centelhas:config', JSON.stringify({ mode: 'solo', p1: 'ivo', p2: 'nacre', arena: 'coliseu', bots: 'afiado', botCount: 3, bestOf: 3 })));
+    await page.reload({ waitUntil: 'load' });
+    await page.click('#btn-play');
+    const summary = await page.textContent('#setup-summary');
+    record(t.profile, 'formato aparece no resumo da partida', /melhor de 3/.test(summary), summary);
+    await page.click('#btn-start');
+    await page.waitForSelector('#banner:not([hidden])');
+    const banner1 = await page.textContent('#banner');
+    const r1 = await waitFor(page, (x) => x.phase === 'playing');
+    const pipsHud = await page.$$eval('#hud-players .pips', (els) => els.length);
+    record(t.profile, 'faixa "Rodada 1 · melhor de 3" e bolinhas no placar', /Rodada 1 · melhor de 3/.test(banner1) && pipsHud === 4, `${banner1} | ${pipsHud}`);
+
+    // Você fica parado: cai, e a rodada continua até um bot levar o ponto.
+    await page.evaluate(() => window.__arena.setSpeed(8));
+    const fell = await waitFor(page, (x) => !x.fighters[0].alive || x.phase === 'over', 60000, 50);
+    const keepsGoing = fell.phase !== 'over' || (fell.result && fell.result.kind !== 'humans-out');
+    const sp = (await snap(page)).speed;
+    await waitFor(page, (x) => x.phase === 'over', 90000, 50);
+    await page.waitForSelector('#ov-result:not([hidden])');
+    await sleep(700);
+    const end1 = await snap(page);
+    record(t.profile, 'depois que você cai a rodada vai até o fim (e acelera 3×)', fell.phase !== 'over' && keepsGoing && end1.result.kind !== 'humans-out' && sp >= 8 * 3, `${JSON.stringify(end1.result)} · velocidade ${sp}`);
+    const h1 = await page.textContent('#result-h');
+    const btn1 = await page.textContent('#btn-rematch');
+    const line1 = await page.isVisible('#result-series');
+    record(t.profile, 'resultado mostra "Rodada 1", placar da série e "Próxima rodada"', /^Rodada 1/.test(h1) && btn1 === 'Próxima rodada' && line1 && end1.series.played === 1, `${h1} | ${btn1}`);
+    await page.screenshot({ path: path.join(OUT, 'serie-rodada1.png') });
+
+    let r = r1;
+    let rounds = 1;
+    while (rounds < 6)
+    {
+        await page.click('#btn-rematch');
+        r = await waitFor(page, (x) => x.phase === 'playing');
+        if (rounds === 1)
+        {
+            const same = r.fighters.map((f) => f.characterId).join() === r1.fighters.map((f) => f.characterId).join();
+            record(t.profile, 'mesmos adversários em todas as rodadas da série', same, r.fighters.map((f) => f.characterId).join());
+        }
+        await page.evaluate(() => window.__arena.setSpeed(12));
+        await waitFor(page, (x) => x.phase === 'over', 120000, 50);
+        rounds++;
+        await page.waitForSelector('#ov-result:not([hidden])');
+        await sleep(700);
+        // O placar da série é registrado quando o resultado aparece.
+        if ((await snap(page)).series.champion !== null) break;
+    }
+    const fin = await snap(page);
+    const h2 = await page.textContent('#result-h');
+    const btn2 = await page.textContent('#btn-rematch');
+    record(t.profile, 'série decidida: título da série e botão "Nova série"', fin.series.champion !== null && /série/i.test(h2) && btn2 === 'Nova série' && Math.max(...fin.series.wins) === 2, `${h2} | ${JSON.stringify(fin.series)}`);
+    await page.screenshot({ path: path.join(OUT, 'serie-final.png') });
+    await page.click('#btn-rematch');
+    await page.waitForSelector('#banner:not([hidden])');
+    const nb = await page.textContent('#banner');
+    const ns = await snap(page);
+    record(t.profile, '"Nova série" zera o placar', /Rodada 1/.test(nb) && ns.series.played === 0 && ns.series.wins.every((w) => w === 0), nb);
+    record(t.profile, 'sem erros no console', t.errors.length === 0, t.errors.join(' | '));
+    await t.ctx.close();
+}
+
 /** Controle simulado: substitui navigator.getGamepads (o Chromium de teste não tem controle físico). */
 const FAKE_PADS = () =>
 {
@@ -537,6 +603,7 @@ async function engagement (browser)
         await engagement(browser);
         await revenge(browser);
         await gamepad(browser);
+        await bestOfThree(browser);
         await mobile(browser, 'iPhone 13 (emulado)', devices['iPhone 13']);
         await mobile(browser, 'Pixel 7 (emulado)', devices['Pixel 7']);
         await mobile(browser, 'Android estreito 320 px (emulado)', devices['Galaxy S9+']);

@@ -8,6 +8,7 @@ import { BASE_URL } from '../game/assets';
 import { Attract } from './attract';
 import { Sfx } from './audio';
 import { PadReader, rumble, type PadFrame } from './gamepad';
+import { createSeries, pips, recordSeriesRound, scoreLine, winsNeeded, type BestOf, type Series } from './series';
 import { InputHub } from './input';
 import { Session, botRange, type MatchConfig, type Mode } from './session';
 import { dailyChallenge, dailyConfig, dayKey, dayLabel, recordDaily, type DailyChallenge, type DailyRecord } from './daily';
@@ -20,7 +21,7 @@ type Phase = 'idle' | 'countdown' | 'playing' | 'paused' | 'over';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 
-const DEFAULT_CONFIG: MatchConfig = { mode: 'solo', p1: 'ivo', p2: 'nacre', arena: 'ilha', bots: 'atento', botCount: 3 };
+const DEFAULT_CONFIG: MatchConfig = { mode: 'solo', p1: 'ivo', p2: 'nacre', arena: 'ilha', bots: 'atento', botCount: 3, bestOf: 1 };
 
 const REDUCED_MOTION = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -62,6 +63,9 @@ export class App
     private readonly attract = new Attract($<HTMLCanvasElement>('#attract'));
     /** Controles conectados (API Gamepad). */
     private readonly pads = new PadReader();
+    /** Série melhor de 3/5 em andamento (null = rodada única ou desafio do dia). */
+    private series: Series | null = null;
+    private fastForwarded = false;
     private padIndexes: number[] = [];
     private padRaf = 0;
     private navRepeat = { dir: '', at: 0 };
@@ -176,6 +180,7 @@ export class App
         set('arena', c.arena);
         set('bots', c.bots);
         set('botCount', String(c.botCount));
+        set('bestOf', String(c.bestOf ?? 1));
         this.syncModeFields();
     }
 
@@ -189,6 +194,7 @@ export class App
             arena: v('arena') ?? ARENAS[0].id,
             bots: (v('bots') as Difficulty) ?? 'atento',
             botCount: Number(v('botCount') ?? 3),
+            bestOf: (Number(v('bestOf') ?? 1) as BestOf),
         };
     }
 
@@ -220,7 +226,8 @@ export class App
             ? `${characterById(c.p1).name} (J1) e ${characterById(c.p2).name} (J2)`
             : `Você com ${characterById(c.p1).name}`;
         const bots = c.botCount === 0 ? '' : ` + ${c.botCount} ${c.botCount === 1 ? 'bot' : 'bots'} ${DIFFICULTIES[c.bots].label.toLowerCase()}`;
-        return `${people}${bots}, todos contra todos · ${arenaById(c.arena).name}`;
+        const format = (c.bestOf ?? 1) > 1 ? ` · melhor de ${c.bestOf}` : '';
+        return `${people}${bots}, todos contra todos · ${arenaById(c.arena).name}${format}`;
     }
 
     // ------------------------------------------------------------------
@@ -247,6 +254,7 @@ export class App
         {
             this.sfx.play('click');
             this.daily = dailyChallenge(dayKey(new Date()));
+            this.series = null;
             void this.startMatch();
         });
         $('#btn-share').addEventListener('click', () => void this.share());
@@ -259,6 +267,7 @@ export class App
             e.preventDefault();
             this.config = this.readForm();
             this.daily = null;
+            this.series = null;
             save('config', this.config);
             this.sfx.play('click');
             void this.startMatch();
@@ -277,7 +286,12 @@ export class App
         $('#btn-resume').addEventListener('click', () => this.resume());
         $('#btn-restart').addEventListener('click', () => void this.startMatch());
         $('#btn-quit').addEventListener('click', () => this.quitToMenu('title'));
-        $('#btn-rematch').addEventListener('click', () => void this.startMatch());
+        $('#btn-rematch').addEventListener('click', () =>
+        {
+            // Série decidida: "Nova série" zera o placar (e sorteia outros bots).
+            if (this.series?.champion != null) this.series = null;
+            void this.startMatch();
+        });
         $('#btn-change').addEventListener('click', () => this.quitToMenu('setup'));
         $('#btn-menu').addEventListener('click', () => this.quitToMenu('title'));
 
@@ -552,12 +566,17 @@ export class App
         const seed = this.daily ? this.daily.seed : (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
         // Arena em pé (11 × 15) quando a área de jogo é mais alta que larga.
         const area = $('#arena-wrap').getBoundingClientRect();
-        const session = new Session(config, this.input, seed, prefersVertical(area.width, area.height));
+        const bestOf = this.daily ? 1 : (config.bestOf ?? 1);
+        if (bestOf === 1) this.series = null;
+        const rosterSeed = bestOf > 1 ? this.series?.rosterSeed ?? ((Math.random() * 2 ** 32) >>> 0) : undefined;
+        const session = new Session(config, this.input, seed, prefersVertical(area.width, area.height), rosterSeed);
+        if (bestOf > 1 && !this.series) this.series = createSeries(bestOf as BestOf, session.state.fighters.length, rosterSeed!);
         session.speed = this.speed;
         session.onEvents = (ev) => this.onEvents(ev);
         this.session = session;
         this.lastSecond = -1;
         this.kills = session.state.fighters.map(() => 0);
+        this.fastForwarded = false;
         this.lastHits.clear();
         this.renderHud();
         this.renderHint();
@@ -572,6 +591,7 @@ export class App
         requestAnimationFrame(() => this.fitCanvas?.(game, $('#arena-host')));
 
         if (this.daily) this.banner(`Desafio de ${dayLabel(this.daily.key)}`, `${arenaById(config.arena).name} · 3 bots ${DIFFICULTIES[config.bots].label.toLowerCase()}`);
+        else if (this.series) this.banner(`Rodada ${this.series.played + 1} · melhor de ${this.series.bestOf}`, this.series.played === 0 ? `Vence quem levar ${winsNeeded(this.series.bestOf)} rodadas` : `Placar ${scoreLine(this.series)}`);
         else this.banner('Prepare-se!', this.touch ? 'Direcional move · botão da esfera solta' : 'Solte a esfera e fuja do raio');
         this.later(1100, () =>
         {
@@ -621,6 +641,7 @@ export class App
     {
         this.clearTimers();
         this.daily = null;
+        this.series = null;
         this.phase = 'idle';
         this.input.enabled = false;
         this.input.clear();
@@ -653,6 +674,7 @@ export class App
                     this.sfx.play('out');
                     this.lastHits.set(e.fighterId, { cause: e.cause, by: e.by, revenge: !!e.revenge });
                     if (this.session?.state.fighters[e.fighterId]?.kind === 'human') this.rumbleFor(e.fighterId, 1, 1, 380);
+                    this.fastForwardIfSpectating();
                     if (e.by !== null && e.by !== e.fighterId) this.kills[e.by] = (this.kills[e.by] ?? 0) + 1;
                     this.renderHud();
                     break;
@@ -682,6 +704,22 @@ export class App
                 default: break;
             }
         }
+    }
+
+    /**
+     * Série: se não sobrou humano em jogo (nem espírito da vingança), os bots
+     * decidem a rodada em velocidade 3× para ninguém ficar esperando.
+     */
+    private fastForwardIfSpectating (): void
+    {
+        const s = this.session?.state;
+        if (!this.series || !s || s.over) return;
+        if (s.fighters.some((f) => f.kind === 'human' && f.alive) || s.ghosts.size > 0) return;
+        if (this.fastForwarded) return;
+        this.fastForwarded = true;
+        this.session!.speed *= 3;
+        this.banner('Você caiu', 'Acelerando até alguém levar o ponto');
+        this.later(1600, () => { if (this.phase === 'playing') this.banner(null); });
     }
 
     private finish (result: MatchResult): void
@@ -734,6 +772,25 @@ export class App
             sub = `De pé: ${result.survivors.map((id) => s.fighters[id].name).join(', ')}.`;
             sound = 'lose';
         }
+        if (this.series)
+        {
+            this.series = recordSeriesRound(this.series, result.kind === 'win' ? result.winnerId : null);
+            const ser = this.series;
+            const nameOf = (id: number) => (s.fighters[id].kind === 'human' ? s.fighters[id].name : characterById(s.fighters[id].characterId).name);
+            if (ser.champion !== null)
+            {
+                const champ = s.fighters[ser.champion];
+                const human = champ.kind === 'human';
+                title = humans.length === 1 ? (human ? 'Você venceu a série!' : 'Série perdida') : `${nameOf(ser.champion)} vence a série!`;
+                sound = human ? 'win' : humans.length === 1 ? 'lose' : 'draw';
+                sub = `Melhor de ${ser.bestOf} decidida em ${ser.played} rodada${ser.played > 1 ? 's' : ''} · ${scoreLine(ser)}`;
+            }
+            else
+            {
+                title = `Rodada ${ser.played}: ${title.replace(/!$/, '')}`;
+            }
+        }
+        this.renderSeries(session);
         this.sfx.play(sound);
         if (this.daily) this.renderDailyResult(result, session);
         else this.renderStreak(result, session);
@@ -778,15 +835,36 @@ export class App
     }
 
     /** Solo: sequência de vitórias e recorde (guardados no aparelho). */
+    /** Placar da série no resultado e texto do botão principal. */
+    private renderSeries (session: Session): void
+    {
+        const el = $('#result-series');
+        const btn = $('#btn-rematch');
+        const ser = this.series;
+        el.hidden = !ser;
+        btn.textContent = !ser ? 'Revanche' : ser.champion !== null ? 'Nova série' : 'Próxima rodada';
+        if (!ser) return;
+        el.innerHTML = session.state.fighters.map((f) =>
+        {
+            const st = SLOT_STYLES[f.slot];
+            const name = f.kind === 'human' ? f.name : characterById(f.characterId).name;
+            const champ = ser.champion === f.id ? ' champ' : '';
+            return `<span class="sp${champ}" style="--c:${st.color}"><b>${st.glyph} ${name}</b> <i aria-label="${ser.wins[f.id]} de ${winsNeeded(ser.bestOf)} vitórias">${pips(ser, f.id)}</i></span>`;
+        }).join('');
+    }
+
     private renderStreak (result: MatchResult, session: Session): void
     {
         const el = $('#result-streak');
         el.hidden = true;
         el.classList.remove('best');
         if (session.config.mode !== 'solo') return;
+        // Numa série, a sequência conta séries vencidas (só quando a série termina).
+        if (this.series && this.series.champion === null) return;
         const me = session.state.fighters.find((f) => f.kind === 'human');
         let outcome: Outcome = 'draw';
-        if (result.kind === 'win') outcome = result.winnerId === me?.id ? 'win' : 'loss';
+        if (this.series) outcome = this.series.champion === me?.id ? 'win' : 'loss';
+        else if (result.kind === 'win') outcome = result.winnerId === me?.id ? 'win' : 'loss';
         else if (result.kind === 'humans-out') outcome = 'loss';
         const rec = recordRound(this.stats, outcome);
         this.stats = rec.stats;
@@ -848,6 +926,7 @@ export class App
             botLabel: DIFFICULTIES[session.config.bots].label,
             daily: this.daily && this.dailyRec ? { key: this.daily.key, attempt: this.dailyRec.attempts } : null,
             streak: !this.daily && session.config.mode === 'solo' ? this.stats.streak : 0,
+            series: this.series?.champion != null ? `Série melhor de ${this.series.bestOf} · ${scoreLine(this.series)}` : null,
             order: order.map((f) => ({
                 slot: f.slot,
                 state: !f.alive ? 'out' as const : result.kind === 'win' && result.winnerId === f.id ? 'won' as const : 'standing' as const,
@@ -945,7 +1024,8 @@ export class App
             // Em telas estreitas só o rosto (retrato + cor + símbolo) aparece; o nome fica no aria-label.
             return `<li class="chip${f.alive ? '' : ' out'}${ghost ? ' ghost' : ''}" style="--c:${st.color}" aria-label="${name}, ${st.label}${f.alive ? '' : ghost ? ', na vingança' : ', fora'}${pw ? `, ${pw.label}` : ''}">` +
                 `<span class="face" aria-hidden="true"><img src="${BASE_URL}assets/fighters/${f.characterId}-retrato.png" alt="" /></span>` +
-                `<span class="sym" aria-hidden="true">${st.glyph}</span><span class="nm">${name}</span>${who}${pw ? pw.html : ''}${ghost ? ' <span class="gh" aria-hidden="true">👻</span>' : ''}</li>`;
+                `<span class="sym" aria-hidden="true">${st.glyph}</span><span class="nm">${name}</span>${who}${pw ? pw.html : ''}${ghost ? ' <span class="gh" aria-hidden="true">👻</span>' : ''}` +
+                `${this.series ? ` <span class="pips" aria-label="${this.series.wins[f.id]} vitórias na série">${pips(this.series, f.id)}</span>` : ''}</li>`;
         }).join('');
         this.renderTimer();
     }
@@ -1025,10 +1105,12 @@ export class App
                     timeLeftMs: s?.timeLeftMs,
                     result: s?.result ?? null,
                     bombs: s?.bombs.length ?? 0,
-                    fighters: s?.fighters.map((f) => ({ id: f.id, kind: f.kind, alive: f.alive, x: f.x, y: f.y, tx: f.tx, ty: f.ty, hitCell: f.hitCell })) ?? [],
+                    fighters: s?.fighters.map((f) => ({ id: f.id, characterId: f.characterId, kind: f.kind, alive: f.alive, x: f.x, y: f.y, tx: f.tx, ty: f.ty, hitCell: f.hitCell })) ?? [],
                     missingArt: this.game?.registry.get('missing-art') ?? null,
                     cameraZoom: this.game?.scene.getScene('arena')?.cameras?.main?.zoom ?? null,
                     daily: this.daily?.key ?? null,
+                    series: this.series ? { bestOf: this.series.bestOf, wins: this.series.wins, played: this.series.played, champion: this.series.champion } : null,
+                    speed: this.session?.speed ?? null,
                     ghosts: s ? [...s.ghosts.values()].map((g) => ({ id: g.fighterId, cell: s.track[g.k], cooldownMs: g.cooldownMs })) : [],
                 };
             },

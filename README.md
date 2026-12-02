@@ -33,6 +33,11 @@ sem conta, sem servidor e sem serviços pagos. Os bots são algoritmos locais.
   anda por ela com as próprias teclas (WASD ou setas) e arremessa uma esfera 3 casas para dentro com
   Espaço/Enter, uma a cada 5 s (a primeira 1,5 s depois de cair). As derrubadas valem e aparecem como
   "(vingança)" no resultado. Espíritos não podem ser atingidos e não voltam à arena.
+- **Melhor de 3 ou de 5** (etapa *Formato* da montagem): leva a série quem vencer 2 (ou 3) rodadas.
+  Os adversários são os mesmos em todas as rodadas; empates não dão ponto. Bolinhas no placar e no
+  resultado mostram quem está na frente, e o botão vira **Próxima rodada** e, no fim, **Nova série**.
+  Na série a rodada vai até o fim mesmo se você cair (alguém precisa levar o ponto) — os bots terminam
+  em velocidade 3×. No solo, a sequência de vitórias passa a contar séries vencidas.
 - Último de pé vence. Se ninguém sobrar, ou se o tempo acabar com mais de um de pé, é empate.
 - O resultado mostra quem derrubou quem e, no solo, a **sequência de vitórias** e o recorde (guardados
   só no aparelho; a tela inicial mostra o histórico).
@@ -189,9 +194,9 @@ testes continuam iguais e o Phaser pode usar o JSON só para decoração.
   câmera inclinada; o jogo hoje usa a vista de cima.
 - Arte inspirada em franquias só entra com autorização do titular (veja `CREDITS.md`).
 - Itens e morte súbita: prontos (0.2.0). Desafio do dia, compartilhar, modo atração e câmera lenta
-  final: prontos (0.3.0). Vingança dos eliminados na dupla: pronta (0.4.0). Controle (gamepad): pronto (0.5.0).
+  final: prontos (0.3.0). Vingança dos eliminados na dupla: pronta (0.4.0). Controle (gamepad): pronto (0.5.0). Melhor de 3/5: pronta (0.6.0).
 - Próximas oportunidades, priorizadas com dados: `docs/INSPECAO-JOGABILIDADE.md`
-  (melhor de 3, escada de dificuldade, voltar à arena pela vingança).
+  (escada de dificuldade, voltar à arena pela vingança).
 
 ## Arte, direitos e referências
 

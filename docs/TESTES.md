@@ -1,3 +1,16 @@
+# Relatório de testes — versão 0.6.0 (02/12/2026)
+
+Série melhor de 3/5.
+
+- **Automatizados (Vitest): 119/119** — +5: vitórias necessárias (1/2/3), campeão da melhor de 3, empate
+  sem ponto, série decidida não muda e não altera o original, bolinhas do placar.
+- **Navegador: 115/115** — +8 no perfil *melhor de 3* (formato no resumo, faixa "Rodada 1 · melhor de 3"
+  e bolinhas no placar, rodada continua e acelera 3× depois que você cai, resultado com "Rodada 1" e
+  "Próxima rodada", mesmos adversários nas rodadas, série decidida com "Nova série", nova série zera o
+  placar, 0 erros).
+
+---
+
 # Relatório de testes — versão 0.5.0 (02/12/2026)
 
 Suporte a controle (gamepad).

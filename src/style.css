@@ -458,3 +458,11 @@ html.coarse-only .desktop-only { display: none; }
 html.pad-nav :focus { outline: 3px solid #ffd23f; outline-offset: 3px; }
 html.has-pad .keys-hint.desktop-only { display: block; }
 html.pad-nav .opt input:focus + span { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+/* Série melhor de 3/5 */
+.chip .pips { font-size: 0.7rem; letter-spacing: 1px; color: var(--c); }
+.series-line { margin: 4px 0 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 12px; font-size: 0.85rem; }
+.series-line .sp { display: inline-flex; gap: 4px; align-items: center; }
+.series-line .sp i { font-style: normal; color: var(--c); letter-spacing: 1px; }
+.series-line .sp.champ b { color: #ffd23f; }
+.series-line .sp.champ b::before { content: '🏆 '; }

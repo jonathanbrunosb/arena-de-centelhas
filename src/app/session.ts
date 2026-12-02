@@ -7,6 +7,7 @@ import type { FighterInput } from '../core/types';
 import { arenaGrid } from '../content/arenas';
 import { CHARACTERS, characterById } from '../content/characters';
 import type { InputHub } from './input';
+import type { BestOf } from './series';
 
 export type Mode = 'solo' | 'local';
 
@@ -18,6 +19,8 @@ export interface MatchConfig {
     bots: Difficulty;
     /** Quantidade de bots: 1 a 3 no solo, 0 a 2 com dois jogadores. */
     botCount: number;
+    /** Rodada única (1) ou série melhor de 3/5. */
+    bestOf?: BestOf;
 }
 
 export function botRange (mode: Mode): { min: number; max: number }
@@ -37,12 +40,16 @@ export class Session
     speed = 1;
     onEvents: ((events: MatchEvent[]) => void) | null = null;
 
-    constructor (readonly config: MatchConfig, private readonly input: InputHub, seed: number, readonly vertical = false)
+    /**
+     * `rosterSeed` fixa o sorteio dos bots (numa série, os mesmos adversários em
+     * todas as rodadas); sem ele, a escalação usa a semente da rodada.
+     */
+    constructor (readonly config: MatchConfig, private readonly input: InputHub, seed: number, readonly vertical = false, rosterSeed?: number)
     {
         this.humans = config.mode === 'local' ? 2 : 1;
         const picked = config.mode === 'local' ? [config.p1, config.p2] : [config.p1];
         // Bots sorteiam entre os lutadores não escolhidos.
-        const rng = createRng(seed);
+        const rng = createRng(rosterSeed ?? seed);
         const rest = CHARACTERS.map((c) => c.id).filter((id) => !picked.includes(id));
         for (let i = rest.length - 1; i > 0; i--)
         {
@@ -68,7 +75,8 @@ export class Session
         this.runner = createRunner(arenaGrid(config.arena, vertical), participants, {
             seed,
             difficulty: config.bots,
-            endWhenNoHumans: config.mode === 'solo',
+            // Numa série a rodada vai até o fim: alguém precisa levar o ponto.
+            endWhenNoHumans: config.mode === 'solo' && (config.bestOf ?? 1) === 1,
             // Dupla: quem cai continua jogando como espírito na borda.
             revenge: config.mode === 'local',
         });
