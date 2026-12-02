@@ -1,3 +1,18 @@
+# Relatório de testes — versão 0.5.0 (02/12/2026)
+
+Suporte a controle (gamepad).
+
+- **Automatizados (Vitest): 114/114** — +6: direcional nas quatro direções, analógico com zona morta e
+  eixo dominante, botões (A/X, B, Start), aperto contado uma vez, botão segurado ao começar não conta,
+  ordem dos controles (Jogador 1/2) e desconexão.
+- **Navegador: 107/107** — +12 com controle simulado (o Chromium de teste não tem controle físico):
+  aviso ao conectar, A confirma, direcional move o foco, B volta, mover, soltar esfera, Start pausa e
+  continua, desconectar pausa, dupla com dois controles (controle 2 move só o Jogador 2), dupla liberada
+  no celular com dois controles, 0 erros.
+- **Pendente:** controles físicos (Xbox, DualSense, Switch Pro; USB e Bluetooth) e Safari/Firefox.
+
+---
+
 # Relatório de testes — versão 0.4.0 (02/12/2026)
 
 Vingança dos eliminados na dupla.

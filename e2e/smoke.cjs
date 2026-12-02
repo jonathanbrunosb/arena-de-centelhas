@@ -320,6 +320,101 @@ async function mobile (browser, name, device)
 }
 
 
+/** Controle simulado: substitui navigator.getGamepads (o Chromium de teste não tem controle físico). */
+const FAKE_PADS = () =>
+{
+    const pads = [null, null];
+    const mk = (index) => ({ index, id: 'Controle de teste', connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) });
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => pads });
+    window.__pad = {
+        connect: (i) => { pads[i] = mk(i); window.dispatchEvent(new Event('gamepadconnected')); },
+        disconnect: (i) => { pads[i] = null; window.dispatchEvent(new Event('gamepaddisconnected')); },
+        set: (i, b, on) => { pads[i].buttons[b].pressed = on; pads[i].buttons[b].value = on ? 1 : 0; },
+    };
+};
+const BTN = { a: 0, b: 1, start: 9, up: 12, down: 13, left: 14, right: 15 };
+
+async function gamepad (browser)
+{
+    const t = await open(browser, 'controle (gamepad)', { viewport: { width: 1366, height: 768 } });
+    const { page } = t;
+    await page.addInitScript(FAKE_PADS);
+    await page.reload({ waitUntil: 'load' });
+    const press = async (i, b, ms = 90) => { await page.evaluate(([i, b]) => window.__pad.set(i, b, true), [i, b]); await sleep(ms); await page.evaluate(([i, b]) => window.__pad.set(i, b, false), [i, b]); await sleep(90); };
+    const hold = async (i, b, on) => page.evaluate(([i, b, on]) => window.__pad.set(i, b, on), [i, b, on]);
+    const screen = () => page.evaluate(() => ['title', 'setup', 'game'].find((n) => !document.getElementById(`scr-${n}`).hidden));
+
+    await page.evaluate(() => window.__pad.connect(0));
+    await sleep(200);
+    const toast = await page.textContent('#toast');
+    const keys = await page.textContent('#keys-hint');
+    record(t.profile, 'conectar avisa "Controle 1 · Jogador 1" e troca as dicas', /Controle 1 conectado · Jogador 1/.test(toast) && /A confirma/.test(keys), `${toast} | ${keys}`);
+
+    await press(0, BTN.a);
+    record(t.profile, 'A confirma no menu (Jogar → montar partida)', (await screen()) === 'setup');
+    const f0 = await page.evaluate(() => document.activeElement && document.activeElement.outerHTML.slice(0, 60));
+    await press(0, BTN.down);
+    const f1 = await page.evaluate(() => document.activeElement && document.activeElement.outerHTML.slice(0, 60));
+    record(t.profile, 'direcional move o foco no menu', f0 !== f1, `${f0} → ${f1}`);
+    await press(0, BTN.b);
+    record(t.profile, 'B volta para a tela inicial', (await screen()) === 'title');
+
+    await page.evaluate(() => document.getElementById('btn-play').focus());
+    await press(0, BTN.a);
+    await page.evaluate(() => document.getElementById('btn-start').focus());
+    await press(0, BTN.a);
+    const s0 = await waitFor(page, (x) => x.phase === 'playing');
+    await hold(0, BTN.right, true); await hold(0, BTN.down, false);
+    await sleep(450);
+    await hold(0, BTN.right, false);
+    let s1 = await snap(page);
+    if (s1.fighters[0].x === s0.fighters[0].x && s1.fighters[0].tx === s0.fighters[0].tx)
+    {
+        await hold(0, BTN.down, true); await sleep(450); await hold(0, BTN.down, false);
+        s1 = await snap(page);
+    }
+    record(t.profile, 'direcional do controle move o lutador', s1.fighters[0].x !== s0.fighters[0].x || s1.fighters[0].y !== s0.fighters[0].y || s1.fighters[0].tx !== s0.fighters[0].tx || s1.fighters[0].ty !== s0.fighters[0].ty);
+    await press(0, BTN.a);
+    record(t.profile, 'A solta a esfera', (await snap(page)).bombs >= 1);
+    await press(0, BTN.start);
+    record(t.profile, 'Start pausa', (await snap(page)).phase === 'paused');
+    await press(0, BTN.start);
+    record(t.profile, 'Start continua', (await snap(page)).phase === 'playing');
+    await page.evaluate(() => window.__pad.disconnect(0));
+    await sleep(200);
+    record(t.profile, 'desconectar o controle pausa a partida', (await snap(page)).phase === 'paused', await page.textContent('#pause-why'));
+
+    // Dupla com dois controles: o controle 2 move o Jogador 2.
+    await page.evaluate(() => localStorage.setItem('arena-centelhas:config', JSON.stringify({ mode: 'local', p1: 'ivo', p2: 'nacre', arena: 'coliseu', bots: 'calmo', botCount: 0 })));
+    await page.reload({ waitUntil: 'load' });
+    await page.evaluate(() => { window.__pad.connect(0); window.__pad.connect(1); });
+    await sleep(200);
+    await page.click('#btn-play');
+    await page.click('#btn-start');
+    const d0 = await waitFor(page, (x) => x.phase === 'playing');
+    for (const b of [BTN.left, BTN.up])
+    {
+        await hold(1, b, true); await sleep(400); await hold(1, b, false);
+    }
+    const d1 = await snap(page);
+    const moved = (i) => d1.fighters[i].x !== d0.fighters[i].x || d1.fighters[i].y !== d0.fighters[i].y;
+    record(t.profile, 'dupla: controle 2 move só o Jogador 2', moved(1) && !moved(0), JSON.stringify(d1.fighters.map((f) => [f.x, f.y])));
+    record(t.profile, 'sem erros no console', t.errors.length === 0, t.errors.join(' | '));
+    await t.ctx.close();
+
+    // Celular: sem teclado, a dupla só aparece com dois controles.
+    const m = await open(browser, 'celular + 2 controles', { ...devices['Pixel 7'] });
+    await m.page.addInitScript(FAKE_PADS);
+    await m.page.reload({ waitUntil: 'load' });
+    await m.page.tap('#btn-play');
+    const hiddenBefore = await m.page.$eval('#fs-mode', (el) => el.hidden);
+    await m.page.evaluate(() => { window.__pad.connect(0); window.__pad.connect(1); });
+    await sleep(200);
+    const hiddenAfter = await m.page.$eval('#fs-mode', (el) => el.hidden);
+    record(m.profile, 'dupla aparece no celular com dois controles', hiddenBefore && !hiddenAfter);
+    await m.ctx.close();
+}
+
 /** Dupla: quem cai vira espírito na borda, anda e arremessa esferas (vingança). */
 async function revenge (browser)
 {
@@ -441,6 +536,7 @@ async function engagement (browser)
         await localTwo(browser);
         await engagement(browser);
         await revenge(browser);
+        await gamepad(browser);
         await mobile(browser, 'iPhone 13 (emulado)', devices['iPhone 13']);
         await mobile(browser, 'Pixel 7 (emulado)', devices['Pixel 7']);
         await mobile(browser, 'Android estreito 320 px (emulado)', devices['Galaxy S9+']);

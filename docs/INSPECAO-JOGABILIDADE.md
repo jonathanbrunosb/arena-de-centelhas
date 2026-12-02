@@ -103,9 +103,22 @@ da rodada parado. Agora ele continua influenciando a partida (e pode decidir que
 Próximo passo possível, deixado de fora de propósito: **voltar à arena** ao derrubar alguém com a
 esfera da vingança. Aumenta a emoção, mas muda o resultado da rodada e pede teste com jogadores reais.
 
+## 2e. Controle (gamepad) (0.5.0)
+
+Item 7 do backlog. API Gamepad com mapeamento padrão: direcional ou analógico (zona morta 0,45, eixo
+dominante) move; A/X solta a esfera; Start pausa e continua; nos menus o direcional move o foco, A
+confirma e B volta. Controle 1 → Jogador 1, controle 2 → Jogador 2 (no solo, qualquer um). A leitura é
+pura (`src/app/gamepad.ts`, com detecção de aperto por borda) e entra no mesmo `InputHub` do teclado e
+do toque, então a simulação não muda. Extras: aviso ao conectar, pausa ao desconectar, vibração em
+explosões e quedas, e **dupla liberada em celular/tablet com dois controles** (antes só com teclado),
+o que abre o uso em TV/tablet no sofá.
+
+Limite: testado com controle simulado no Chromium; falta conferir com controles físicos (Xbox e
+DualSense, por USB e Bluetooth) e no Safari, que só expõe o controle depois do primeiro botão.
+
 ## 3. Backlog priorizado (o que ainda falta)
 
-Itens 1, 2, 3 e 8 entregues na 0.3.0 (seção 2b) e o item 4 na 0.4.0 (seção 2d); a tabela fica como registro da priorização.
+Itens 1, 2, 3 e 8 entregues na 0.3.0 (seção 2b) o item 4 na 0.4.0 (seção 2d) e o item 7 na 0.5.0 (seção 2e); a tabela fica como registro da priorização.
 
 Pontuação ICE: Impacto × Confiança ÷ Esforço (1 a 5 cada). Esforço considera a base atual.
 

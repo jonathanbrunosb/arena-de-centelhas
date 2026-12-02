@@ -1,7 +1,7 @@
 import type { Dir, FighterInput } from '../core/types';
 
 /**
- * Entradas humanas (teclado e toque) convertidas no mesmo formato de comando
+ * Entradas humanas (teclado, toque e controle) convertidas no mesmo formato de comando
  * usado pelos bots. O ritmo da simulação é o mesmo para qualquer dispositivo.
  *
  * Teclado (pelo código físico da tecla, funciona em qualquer layout):
@@ -11,6 +11,8 @@ import type { Dir, FighterInput } from '../core/types';
 interface SlotState {
     held: Dir[];
     touchDir: Dir | null;
+    /** Direção do controle (gamepad), atualizada a cada quadro pelo App. */
+    padDir: Dir | null;
     bombQueued: boolean;
 }
 
@@ -23,7 +25,7 @@ const P2_KEYS: Record<string, Dir | 'bomb'> = {
 
 export class InputHub
 {
-    readonly slots: SlotState[] = [0, 1].map(() => ({ held: [], touchDir: null, bombQueued: false }));
+    readonly slots: SlotState[] = [0, 1].map(() => ({ held: [], touchDir: null, padDir: null, bombQueued: false }));
     /** Só repassa comandos enquanto a partida está rodando. */
     enabled = false;
     twoPlayers = false;
@@ -65,10 +67,19 @@ export class InputHub
     sample (slot: number): FighterInput
     {
         const s = this.slots[slot];
-        const dir = s.touchDir ?? s.held[s.held.length - 1] ?? null;
+        const dir = s.touchDir ?? s.held[s.held.length - 1] ?? s.padDir ?? null;
         const bomb = s.bombQueued;
         s.bombQueued = false;
         return { dir, bomb };
+    }
+
+    /** Controle: direção atual e aperto do botão da esfera neste quadro. */
+    setPad (slot: number, dir: Dir | null, bomb: boolean): void
+    {
+        const s = this.slots[slot];
+        if (!s) return;
+        s.padDir = this.enabled ? dir : null;
+        if (this.enabled && bomb) s.bombQueued = true;
     }
 
     /** Limpa teclas e toques pendentes (perda de foco, troca de app, pausa). */
@@ -78,6 +89,7 @@ export class InputHub
         {
             s.held = [];
             s.touchDir = null;
+            s.padDir = null;
             s.bombQueued = false;
         }
         this.padPointer = null;

@@ -1,11 +1,13 @@
 import type Phaser from 'phaser';
 import { DIFFICULTIES, type Difficulty } from '../core/bot';
+import type { Dir } from '../core/types';
 import type { Fighter, HitCause, MatchEvent, MatchResult } from '../core/match';
 import { ARENAS, arenaById, arenaGrid, prefersVertical } from '../content/arenas';
 import { CHARACTERS, SLOT_STYLES, characterById } from '../content/characters';
 import { BASE_URL } from '../game/assets';
 import { Attract } from './attract';
 import { Sfx } from './audio';
+import { PadReader, rumble, type PadFrame } from './gamepad';
 import { InputHub } from './input';
 import { Session, botRange, type MatchConfig, type Mode } from './session';
 import { dailyChallenge, dailyConfig, dayKey, dayLabel, recordDaily, type DailyChallenge, type DailyRecord } from './daily';
@@ -58,6 +60,11 @@ export class App
     private active: MatchConfig = this.config;
     private lastShare = '';
     private readonly attract = new Attract($<HTMLCanvasElement>('#attract'));
+    /** Controles conectados (API Gamepad). */
+    private readonly pads = new PadReader();
+    private padIndexes: number[] = [];
+    private padRaf = 0;
+    private navRepeat = { dir: '', at: 0 };
     private timers: number[] = [];
     private readonly speed = Math.min(10, Math.max(1, Number(new URLSearchParams(location.search).get('vel')) || 1));
     private readonly touch: boolean;
@@ -77,6 +84,7 @@ export class App
         this.renderTitleStats();
         this.show('title');
         if (new URLSearchParams(location.search).has('desafio')) $('#btn-daily').focus();
+        this.bindGamepads();
         this.exposeDebug();
     }
 
@@ -321,6 +329,166 @@ export class App
         if ('ResizeObserver' in window) new ResizeObserver(refresh).observe($('#arena-wrap'));
     }
 
+    // ------------------------------------------------------------------
+    // Controles (gamepad)
+
+    private bindGamepads (): void
+    {
+        window.addEventListener('gamepadconnected', () => this.startPadLoop());
+        window.addEventListener('gamepaddisconnected', () => this.startPadLoop());
+        // Alguns navegadores só anunciam o controle depois do primeiro botão; checa logo de cara também.
+        this.startPadLoop();
+    }
+
+    private startPadLoop (): void
+    {
+        if (this.padRaf) return;
+        const loop = () =>
+        {
+            this.padRaf = 0;
+            const frames = this.pads.read();
+            this.onPadsChanged(frames);
+            if (frames.length > 0)
+            {
+                this.handlePads(frames);
+                this.padRaf = requestAnimationFrame(loop);
+            }
+        };
+        loop();
+    }
+
+    private onPadsChanged (frames: PadFrame[]): void
+    {
+        const now = frames.map((f) => f.index);
+        const before = this.padIndexes;
+        if (now.length === before.length && now.every((v, i) => v === before[i])) return;
+        this.padIndexes = now;
+        document.documentElement.classList.toggle('has-pad', now.length > 0);
+        if (now.length > before.length)
+        {
+            const n = now.length;
+            const who = n === 1 ? 'Jogador 1' : n === 2 ? 'Jogador 2' : 'sem lugar (até 2 controles)';
+            this.toast(`🎮 Controle ${n} conectado · ${who}`);
+            this.sfx.play('click');
+            this.pads.settle();
+        }
+        else
+        {
+            this.toast('🎮 Controle desconectado');
+            if (this.phase === 'playing') this.pause('Um controle foi desconectado.');
+        }
+        this.updateModeAvailability();
+        this.renderHint();
+        $('#keys-hint').textContent = now.length > 0
+            ? '🎮 Direcional navega · A confirma · B volta · Start pausa'
+            : 'Enter confirma · Tab navega · Esc pausa';
+    }
+
+    /** Em aparelhos sem teclado, a dupla aparece quando há dois controles. */
+    private updateModeAvailability (): void
+    {
+        if (!document.documentElement.classList.contains('coarse-only')) return;
+        const can = this.padIndexes.length >= 2;
+        $('#fs-mode').hidden = !can;
+        if (!can && this.config.mode === 'local')
+        {
+            this.config.mode = 'solo';
+            if (this.screen === 'setup') this.applyConfigToForm();
+        }
+        this.syncModeFields();
+    }
+
+    private handlePads (frames: PadFrame[]): void
+    {
+        const inMatch = this.screen === 'game' && (this.phase === 'playing' || this.phase === 'countdown');
+        if (inMatch)
+        {
+            // Partida: controle 1 → Jogador 1 e controle 2 → Jogador 2 (no solo, qualquer controle move o jogador).
+            const two = this.active.mode === 'local';
+            const slots: { dir: Dir | null; bomb: boolean }[] = [{ dir: null, bomb: false }, { dir: null, bomb: false }];
+            for (const f of frames)
+            {
+                const slot = two ? f.order : 0;
+                if (slot > 1) continue;
+                slots[slot].dir ??= f.snap.dir;
+                slots[slot].bomb ||= f.down.has('a');
+                if (f.down.has('start'))
+                {
+                    this.pause('Partida pausada.');
+                    return;
+                }
+            }
+            slots.forEach((v, i) => this.input.setPad(i, v.dir, v.bomb));
+            return;
+        }
+
+        // Menus e janelas: navegação pelo foco.
+        for (const f of frames)
+        {
+            if (f.down.size === 0 && !f.snap.dir) continue;
+            document.documentElement.classList.add('pad-nav');
+            if (f.down.has('start') || (f.down.has('b') && this.phase === 'paused'))
+            {
+                if (this.phase === 'paused') { this.resume(); return; }
+            }
+            if (f.down.has('b'))
+            {
+                if (this.screen === 'setup') this.show('title');
+                return;
+            }
+            if (f.down.has('a') || f.down.has('start'))
+            {
+                const el = document.activeElement as HTMLElement | null;
+                if (el && el !== document.body) el.click();
+                return;
+            }
+            const dir = f.snap.dir;
+            const t = performance.now();
+            if (!dir) { this.navRepeat.dir = ''; continue; }
+            const fresh = this.navRepeat.dir !== dir;
+            if (fresh || t >= this.navRepeat.at)
+            {
+                this.navRepeat = { dir, at: t + (fresh ? 380 : 140) };
+                this.moveFocus(dir === 'up' || dir === 'left' ? -1 : 1);
+            }
+            return;
+        }
+    }
+
+    /** Foco para o próximo/anterior elemento clicável da tela ou janela visível. */
+    private moveFocus (step: number): void
+    {
+        const overlay = ['#ov-result', '#ov-pause'].map((q) => $(q)).find((el) => !el.hidden);
+        const scope = overlay ?? $(`#scr-${this.screen}`);
+        const items = [...scope.querySelectorAll<HTMLElement>('button, input, a[href]')]
+            .filter((el) => !(el as HTMLButtonElement).disabled && el.offsetParent !== null && !el.closest('[hidden]'));
+        if (items.length === 0) return;
+        const i = items.indexOf(document.activeElement as HTMLElement);
+        const next = items[(i === -1 ? 0 : (i + step + items.length) % items.length)];
+        next.focus();
+        next.scrollIntoView({ block: 'nearest' });
+    }
+
+    private toast (text: string): void
+    {
+        const el = $('#toast');
+        el.textContent = text;
+        el.hidden = false;
+        window.clearTimeout(Number(el.dataset.t || 0));
+        el.dataset.t = String(window.setTimeout(() => { el.hidden = true; }, 2600));
+    }
+
+    /** Vibra o controle do jogador (solo: todos os controles). */
+    private rumbleFor (fighterId: number | null, strong: number, weak: number, ms: number): void
+    {
+        if (this.padIndexes.length === 0) return;
+        const two = this.active.mode === 'local';
+        this.padIndexes.forEach((index, order) =>
+        {
+            if (fighterId === null || (two ? order === fighterId : fighterId === 0)) rumble(index, strong, weak, ms);
+        });
+    }
+
     private toggleMute (): void
     {
         this.sfx.setMuted(!this.sfx.muted);
@@ -419,6 +587,7 @@ export class App
     {
         if (!this.session) return;
         this.phase = 'playing';
+        this.pads.settle();
         this.session.running = true;
         this.input.enabled = true;
         this.tickHud();
@@ -476,10 +645,14 @@ export class App
             switch (e.type)
             {
                 case 'bomb-placed': this.sfx.play('drop'); break;
-                case 'explosion': this.sfx.play('boom'); break;
+                case 'explosion':
+                    this.sfx.play('boom');
+                    this.rumbleFor(null, 0.2, 0.5, 90);
+                    break;
                 case 'eliminated':
                     this.sfx.play('out');
                     this.lastHits.set(e.fighterId, { cause: e.cause, by: e.by, revenge: !!e.revenge });
+                    if (this.session?.state.fighters[e.fighterId]?.kind === 'human') this.rumbleFor(e.fighterId, 1, 1, 380);
                     if (e.by !== null && e.by !== e.fighterId) this.kills[e.by] = (this.kills[e.by] ?? 0) + 1;
                     this.renderHud();
                     break;
@@ -820,6 +993,7 @@ export class App
         if (document.documentElement.classList.contains('coarse-only')) hint = `Segure o direcional e toque no botão da esfera para soltá-la. ${items}`;
         else if (this.active.mode === 'local') hint = `J1: WASD + Espaço · J2: Setas + Enter · quem cai volta na borda e arremessa esferas · ${items}`;
         else hint = `WASD ou setas movem · Espaço ou Enter solta a esfera · Esc pausa · ${items}`;
+        if (this.padIndexes.length > 0) hint = `🎮 Direcional ou analógico move · A solta a esfera · Start pausa · ${items}`;
         $('#hint').textContent = hint;
     }
 

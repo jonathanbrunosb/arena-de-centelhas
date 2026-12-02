@@ -30,7 +30,7 @@
                     <small id="daily-status" class="daily-status"></small>
                 </button>
                 <p id="title-stats" class="title-stats" hidden></p>
-                <p class="keys-hint desktop-only">Enter confirma · Tab navega · Esc pausa</p>
+                <p id="keys-hint" class="keys-hint desktop-only">Enter confirma · Tab navega · Esc pausa</p>
                 <p class="credits-link"><a href="https://github.com/jonathanbrunosb/arena-de-centelhas" rel="noopener">Código aberto (MIT)</a></p>
             </div>
         </section>
@@ -152,6 +152,7 @@
             </div>
         </section>
     </div>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
     <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

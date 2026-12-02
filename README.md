@@ -55,8 +55,14 @@ reenquadra a arena sem perder nada.
 | Teclado — Jogador 2 | Setas | Enter | |
 | Teclado — modo solo | WASD **ou** setas | Espaço **ou** Enter | |
 | Celular | Direcional (segure e deslize) | Botão ● (outro polegar) | ⏸ pausa · 🔊 som |
+| Controle (gamepad) | Direcional ou analógico esquerdo | A ou X | Start pausa/continua · B volta · nos menus o direcional navega e A confirma |
 
-Os menus aceitam Tab/setas, Enter para confirmar e clique/toque. Ao trocar de aba ou de
+Os menus aceitam Tab/setas, Enter para confirmar e clique/toque — e também controle.
+**Controles:** qualquer controle com mapeamento padrão (Xbox, PlayStation, Switch Pro e a maioria dos
+genéricos, por USB ou Bluetooth). O controle 1 é o Jogador 1 e o controle 2 é o Jogador 2 (no solo,
+qualquer controle move você); dá para misturar, por exemplo controle no Jogador 1 e setas + Enter no
+Jogador 2. Em celular e tablet a **dupla** aparece quando há dois controles conectados. Desconectar um
+controle no meio da partida pausa o jogo; quando o controle tem vibração, ela marca explosões e quedas. Ao trocar de aba ou de
 aplicativo, a partida pausa e só volta com **Continuar**.
 
 ### Montar a partida
@@ -183,9 +189,9 @@ testes continuam iguais e o Phaser pode usar o JSON só para decoração.
   câmera inclinada; o jogo hoje usa a vista de cima.
 - Arte inspirada em franquias só entra com autorização do titular (veja `CREDITS.md`).
 - Itens e morte súbita: prontos (0.2.0). Desafio do dia, compartilhar, modo atração e câmera lenta
-  final: prontos (0.3.0). Vingança dos eliminados na dupla: pronta (0.4.0).
+  final: prontos (0.3.0). Vingança dos eliminados na dupla: pronta (0.4.0). Controle (gamepad): pronto (0.5.0).
 - Próximas oportunidades, priorizadas com dados: `docs/INSPECAO-JOGABILIDADE.md`
-  (gamepad, melhor de 3, escada de dificuldade).
+  (melhor de 3, escada de dificuldade, voltar à arena pela vingança).
 
 ## Arte, direitos e referências
 
