@@ -162,7 +162,7 @@ Simulação de 30 rodadas só com bots (nível Atentos) por arena:
 |---|---|---|---|
 | Ilha da Lagoa | 10 / 19 (1 empate sem sobreviventes) | 81 s | 30 s |
 | Platôs Esmeralda | 14 / 16 | 79 s | 38 s |
-| Templo Violeta | 4 / 26 | 84 s | 35 s |
+| Templo Violeta | 39 / 40 em 80 rodadas (versão com alas abertas; antes 35 / 40) | 74 s | 26 s |
 | Arena do Torneio | 11 / 19 | 80 s | 27 s |
 
 Também: `npm ci`, `npm run typecheck` e `npm run build` sem erros.

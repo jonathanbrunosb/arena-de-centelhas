@@ -1,14 +1,15 @@
 ; Templo Violeta — 15 × 11
-; Quatro alas em volta de um núcleo central fechado (3 × 3 de muros) e
-; corredores em cruz. Quem domina os cantos do núcleo controla a partida.
+; Quatro alas em volta de um núcleo central fechado (3 × 3 de muros). Nenhum muro
+; separa as alas: elas se ligam pelo meio das bordas e por um anel em volta do
+; núcleo, com passagens livres e vasos que caem com uma esfera (e soltam itens).
 ###############
-#1..+..#..+..2#
-#..+.#...#.+..#
-#.+.+.#.#.+.+.#
-#+.#..###..#.+#
-#...+.###.+...#
-#+.#..###..#.+#
-#.+.+.#.#.+.+.#
-#..+.#...#.+..#
-#3..+..#..+..4#
+#1..+.+.+.+..2#
+#..+.#+.+#.+..#
+#.+.+.+.+.+.+.#
+#+.#.+###+.#.+#
+#..+..###..+..#
+#+.#.+###+.#.+#
+#.+.+.+.+.+.+.#
+#..+.#+.+#.+..#
+#3..+.+.+.+..4#
 ###############

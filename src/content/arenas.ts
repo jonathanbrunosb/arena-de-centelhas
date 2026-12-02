@@ -45,7 +45,7 @@ export const ARENAS: readonly ArenaDef[] = [
     {
         id: 'templo',
         name: 'Templo Violeta',
-        blurb: 'Quatro alas em volta de um núcleo fechado, corredores em cruz.',
+        blurb: 'Quatro alas abertas entre si em volta de um núcleo fechado.',
         backdrop: '#e3b3dc',
         sky: 'radial-gradient(ellipse at 50% 40%, #8a3fb8 0, #4a1f6b 60%, #22102f 100%)',
         pathColor: '#e3b3dc',

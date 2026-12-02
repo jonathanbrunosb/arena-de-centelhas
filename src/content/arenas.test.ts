@@ -184,6 +184,14 @@ describe('identidade das arenas', () =>
         for (let y = 4; y <= 6; y++) for (let x = 6; x <= 8; x++) expect(tileAt(g, x, y)).toBe('wall');
     });
 
+    it('Templo Violeta: nenhum muro separa as alas (só vasos, que caem)', () =>
+    {
+        const g = arenaGrid('templo');
+        // Eixo vertical (x = 7) fora do núcleo e eixo horizontal (y = 5) fora do núcleo.
+        for (const y of [1, 2, 3, 7, 8, 9]) expect(tileAt(g, 7, y), `7,${y}`).not.toBe('wall');
+        for (const x of [1, 2, 3, 4, 5, 9, 10, 11, 12, 13]) expect(tileAt(g, x, 5), `${x},5`).not.toBe('wall');
+    });
+
     it('Arena do Torneio: ringue 3 × 3 livre no centro', () =>
     {
         const g = arenaGrid('coliseu');
