@@ -1,5 +1,6 @@
 import { resolveDetonations, type BlastAxis, type BlastCell } from './blast';
 import { cloneGrid, idx, inBounds, isWalkable, setTile, tileAt, type ArenaGrid } from './grid';
+import { createRng, type Rng } from './rng';
 import { RULES, type Rules } from './rules';
 import { DIR_VEC, OPPOSITE, sameCell, type Cell, type Dir, type FighterInput } from './types';
 
@@ -25,7 +26,22 @@ export interface Fighter {
     /** Casa em que foi atingido, para destacar na arena. */
     hitCell: Cell | null;
     eliminatedAtMs: number | null;
+    /** Atributos que crescem com itens (começam iguais para todos). */
+    range: number;
+    maxBombs: number;
+    /** Casas por segundo. */
+    speed: number;
+    /** Itens coletados na rodada. */
+    items: number;
 }
+
+/** Itens revelados por blocos: +1 alcance, +1 esfera simultânea, + velocidade. */
+export type ItemKind = 'range' | 'bomb' | 'speed';
+
+export interface Item extends Cell { kind: ItemKind }
+
+/** Fim da eliminação: raio da esfera ou arena se fechando (morte súbita). */
+export type HitCause = 'blast' | 'closed';
 
 export interface Bomb extends Cell {
     id: number;
@@ -34,9 +50,31 @@ export interface Bomb extends Cell {
     fuseMs: number;
     /** Lutadores que estavam na casa quando a esfera foi solta e ainda não saíram. */
     passers: number[];
+    /** Arremessada da borda por um eliminado (vingança). */
+    thrown?: boolean;
 }
 
-export interface Flame extends Cell { ms: number; axis: BlastAxis; tip: boolean }
+/**
+ * Vingança (modo dupla): o humano eliminado vira espírito na moldura da arena,
+ * anda pela borda e arremessa uma esfera para dentro de tempos em tempos.
+ */
+export interface Ghost {
+    fighterId: number;
+    /** Posição na volta da moldura (índice em `MatchState.track`). */
+    k: number;
+    moveMs: number;
+    cooldownMs: number;
+}
+
+export interface Flame extends Cell {
+    ms: number;
+    axis: BlastAxis;
+    tip: boolean;
+    /** Dono da esfera que causou o raio. */
+    owner: number | null;
+    /** O raio veio de uma esfera de vingança. */
+    revenge?: boolean;
+}
 
 export type MatchResult =
     | { kind: 'win'; winnerId: number }
@@ -47,7 +85,14 @@ export type MatchEvent =
     | { type: 'bomb-placed'; bombId: number; owner: number; x: number; y: number }
     | { type: 'explosion'; bombIds: number[]; cells: BlastCell[] }
     | { type: 'block-destroyed'; x: number; y: number }
-    | { type: 'eliminated'; fighterId: number; x: number; y: number }
+    | { type: 'item-dropped'; x: number; y: number; kind: ItemKind }
+    | { type: 'item-picked'; fighterId: number; x: number; y: number; kind: ItemKind }
+    | { type: 'item-burned'; x: number; y: number }
+    | { type: 'sudden-death' }
+    | { type: 'cell-closed'; x: number; y: number }
+    | { type: 'eliminated'; fighterId: number; x: number; y: number; cause: HitCause; by: number | null; revenge?: boolean }
+    | { type: 'ghost-joined'; fighterId: number }
+    | { type: 'revenge-throw'; fighterId: number; bombId: number; fromX: number; fromY: number; x: number; y: number }
     | { type: 'match-over'; result: MatchResult };
 
 export interface ParticipantSpec {
@@ -60,6 +105,10 @@ export interface MatchOptions {
     rules?: Partial<Rules>;
     /** Encerra quando todos os humanos caírem (útil no solo para ir direto à revanche). */
     endWhenNoHumans?: boolean;
+    /** Semente do sorteio de itens (mesma semente = mesma partida). */
+    seed?: number;
+    /** Humanos eliminados viram espíritos que arremessam esferas da borda (dupla). */
+    revenge?: boolean;
 }
 
 export interface MatchState {
@@ -74,6 +123,19 @@ export interface MatchState {
     over: boolean;
     result: MatchResult | null;
     endWhenNoHumans: boolean;
+    items: Map<number, Item>;
+    rng: Rng;
+    /** Morte súbita: casas a fechar, em ordem; quantas já fecharam; intervalo entre elas. */
+    closeOrder: Cell[];
+    closed: number;
+    closeEveryMs: number;
+    /** Tempo até a próxima casa fechar (só conta depois que a morte súbita começa). */
+    nextCloseMs: number;
+    suddenDeath: boolean;
+    revenge: boolean;
+    /** Volta da moldura percorrida pelos espíritos, em sentido horário. */
+    track: Cell[];
+    ghosts: Map<number, Ghost>;
 }
 
 /**
@@ -110,8 +172,16 @@ export function createMatch (grid: ArenaGrid, participants: ParticipantSpec[], o
             facing: 'down',
             hitCell: null,
             eliminatedAtMs: null,
+            range: rules.range,
+            maxBombs: rules.maxBombs,
+            speed: rules.tilesPerSecond,
+            items: 0,
         };
     });
+
+    const closeOrder = suddenDeathActive(rules) ? spiralOrder(grid, rules.suddenDeathRings) : [];
+    // Fecha tudo antes do fim: os últimos segundos são um duelo no centro.
+    const closeEveryMs = closeOrder.length > 0 ? (rules.suddenDeathMs * SUDDEN_CLOSE_FRACTION - SUDDEN_GRACE_MS) / closeOrder.length : Infinity;
 
     return {
         rules,
@@ -125,7 +195,151 @@ export function createMatch (grid: ArenaGrid, participants: ParticipantSpec[], o
         over: false,
         result: null,
         endWhenNoHumans: !!options.endWhenNoHumans,
+        items: new Map(),
+        rng: createRng(options.seed ?? 1),
+        closeOrder,
+        closed: 0,
+        closeEveryMs,
+        nextCloseMs: 0,
+        suddenDeath: false,
+        revenge: !!options.revenge,
+        track: options.revenge ? borderTrack(grid) : [],
+        ghosts: new Map(),
     };
+}
+
+/** Casas da moldura (sem os cantos), em volta completa no sentido horário. */
+export function borderTrack (g: ArenaGrid): Cell[]
+{
+    const out: Cell[] = [];
+    const r = g.cols - 1;
+    const b = g.rows - 1;
+    for (let x = 1; x < r; x++) out.push({ x, y: 0 });
+    for (let y = 1; y < b; y++) out.push({ x: r, y });
+    for (let x = r - 1; x >= 1; x--) out.push({ x, y: b });
+    for (let y = b - 1; y >= 1; y--) out.push({ x: 0, y });
+    return out;
+}
+
+/** Direção "para dentro da arena" a partir de uma casa da moldura. */
+export function inward (g: ArenaGrid, c: Cell): Cell
+{
+    if (c.y === 0) return { x: 0, y: 1 };
+    if (c.y === g.rows - 1) return { x: 0, y: -1 };
+    if (c.x === 0) return { x: 1, y: 0 };
+    return { x: -1, y: 0 };
+}
+
+/** Onde cai a esfera arremessada: a casa livre mais distante (até `revengeThrow`) na linha para dentro. */
+export function revengeTarget (s: MatchState, from: Cell): Cell | null
+{
+    const v = inward(s.grid, from);
+    for (let i = s.rules.revengeThrow; i >= 1; i--)
+    {
+        const x = from.x + v.x * i;
+        const y = from.y + v.y * i;
+        if (inBounds(s.grid, x, y) && isWalkable(tileAt(s.grid, x, y)) && !bombAt(s, x, y)) return { x, y };
+    }
+    return null;
+}
+
+function stepGhosts (s: MatchState, dtMs: number, inputs: readonly (FighterInput | undefined)[], events: MatchEvent[]): void
+{
+    const n = s.track.length;
+    for (const g of s.ghosts.values())
+    {
+        g.moveMs -= dtMs;
+        g.cooldownMs -= dtMs;
+        const input = inputs[g.fighterId];
+        if (!input) continue;
+        if (input.dir && g.moveMs <= 0)
+        {
+            // Anda para o vizinho da volta que fica no sentido apertado (vale também nas quinas).
+            const cur = s.track[g.k];
+            const v = DIR_VEC[input.dir];
+            const next = (g.k + 1) % n;
+            const prev = (g.k - 1 + n) % n;
+            const dot = (c: Cell) => v.x * (c.x - cur.x) + v.y * (c.y - cur.y);
+            if (dot(s.track[next]) > 0) g.k = next;
+            else if (dot(s.track[prev]) > 0) g.k = prev;
+            g.moveMs = s.rules.ghostStepMs;
+        }
+        if (input.bomb && g.cooldownMs <= 0)
+        {
+            const from = s.track[g.k];
+            const to = revengeTarget(s, from);
+            if (!to) continue;
+            const bomb: Bomb = {
+                id: s.nextBombId++,
+                owner: g.fighterId,
+                x: to.x,
+                y: to.y,
+                range: s.rules.range,
+                fuseMs: currentFuseMs(s),
+                passers: s.fighters.filter((o) => o.alive && touches(o, to)).map((o) => o.id),
+                thrown: true,
+            };
+            s.bombs.push(bomb);
+            g.cooldownMs = s.rules.revengeCooldownMs;
+            events.push({ type: 'revenge-throw', fighterId: g.fighterId, bombId: bomb.id, fromX: from.x, fromY: from.y, x: to.x, y: to.y });
+        }
+    }
+}
+
+/** Na morte súbita o pavio encurta: fugir fica mais difícil e o duelo se resolve. */
+export function currentFuseMs (s: MatchState): number
+{
+    return s.suddenDeath ? s.rules.fuseMs * s.rules.suddenDeathFuse : s.rules.fuseMs;
+}
+
+/** Aviso entre o anúncio da morte súbita e a primeira casa fechando. */
+export const SUDDEN_GRACE_MS = 1500;
+/** Fração da morte súbita gasta fechando a arena (o resto é o duelo final no centro). */
+export const SUDDEN_CLOSE_FRACTION = 0.6;
+
+export function suddenDeathActive (rules: Rules): boolean
+{
+    return rules.suddenDeathMs > 0 && rules.suddenDeathMs < rules.matchMs && rules.suddenDeathRings > 0;
+}
+
+/**
+ * Casas que a morte súbita fecha, anel por anel, de fora para dentro, em
+ * sentido horário a partir do canto superior esquerdo. Paredes ficam de fora.
+ */
+export function spiralOrder (g: ArenaGrid, rings: number): Cell[]
+{
+    const out: Cell[] = [];
+    for (let r = 1; r <= rings; r++)
+    {
+        const x0 = r;
+        const y0 = r;
+        const x1 = g.cols - 1 - r;
+        const y1 = g.rows - 1 - r;
+        if (x0 > x1 || y0 > y1) break;
+        const ring: Cell[] = [];
+        for (let x = x0; x <= x1; x++) ring.push({ x, y: y0 });
+        for (let y = y0 + 1; y <= y1; y++) ring.push({ x: x1, y });
+        if (y1 > y0) for (let x = x1 - 1; x >= x0; x--) ring.push({ x, y: y1 });
+        if (x1 > x0) for (let y = y1 - 1; y > y0; y--) ring.push({ x: x0, y });
+        for (const c of ring) if (tileAt(g, c.x, c.y) !== 'wall') out.push(c);
+    }
+    return out;
+}
+
+/** Instante (ms a partir de agora) em que a casa `k` fecha; Infinity se não fecha. */
+export function closingTimes (s: MatchState, horizonMs: number): Map<number, number>
+{
+    const out = new Map<number, number>();
+    if (s.closeOrder.length === 0) return out;
+    const startIn = s.suddenDeath ? s.nextCloseMs : Math.max(0, s.timeLeftMs - s.rules.suddenDeathMs) + SUDDEN_GRACE_MS;
+    for (let i = s.closed; i < s.closeOrder.length; i++)
+    {
+        const t = startIn + (i - s.closed) * s.closeEveryMs;
+        if (t > horizonMs) break;
+        const c = s.closeOrder[i];
+        out.set(idx(s.grid, c.x, c.y), t);
+    }
+    return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -172,7 +386,7 @@ function touches (f: Fighter, c: Cell): boolean
 export function tryPlaceBomb (s: MatchState, f: Fighter, events: MatchEvent[]): boolean
 {
     if (!f.alive || s.over) return false;
-    if (activeBombs(s, f.id) >= s.rules.maxBombs) return false;
+    if (activeBombs(s, f.id) >= f.maxBombs) return false;
     const c = occupiedCell(f);
     if (bombAt(s, c.x, c.y)) return false;
     if (!isWalkable(tileAt(s.grid, c.x, c.y))) return false;
@@ -182,8 +396,8 @@ export function tryPlaceBomb (s: MatchState, f: Fighter, events: MatchEvent[]): 
         owner: f.id,
         x: c.x,
         y: c.y,
-        range: s.rules.range,
-        fuseMs: s.rules.fuseMs,
+        range: f.range,
+        fuseMs: currentFuseMs(s),
         passers: s.fighters.filter((o) => o.alive && touches(o, c)).map((o) => o.id),
     };
     s.bombs.push(bomb);
@@ -209,7 +423,7 @@ function moveDir (f: Fighter): Dir | null
 export function moveFighter (s: MatchState, f: Fighter, dir: Dir | null, dtMs: number): void
 {
     if (!f.alive) return;
-    let budget = (s.rules.tilesPerSecond * dtMs) / 1000;
+    let budget = (f.speed * dtMs) / 1000;
 
     const current = moveDir(f);
     if (current && dir)
@@ -280,10 +494,27 @@ export function stepMatch (s: MatchState, dtMs: number, inputs: readonly (Fighte
     {
         if (f.alive && inputs[f.id]?.bomb) tryPlaceBomb(s, f, events);
     }
+    if (s.ghosts.size > 0) stepGhosts(s, dtMs, inputs, events);
 
     for (const f of s.fighters)
     {
         moveFighter(s, f, inputs[f.id]?.dir ?? null, dtMs);
+    }
+
+    // Itens: quem chega na casa leva.
+    if (s.items.size > 0)
+    {
+        for (const f of s.fighters)
+        {
+            if (!f.alive) continue;
+            const c = occupiedCell(f);
+            const k = idx(s.grid, c.x, c.y);
+            const item = s.items.get(k);
+            if (!item) continue;
+            s.items.delete(k);
+            applyItem(s, f, item.kind);
+            events.push({ type: 'item-picked', fighterId: f.id, x: c.x, y: c.y, kind: item.kind });
+        }
     }
 
     // Quem saiu da casa da esfera não pode mais voltar para ela.
@@ -323,19 +554,54 @@ export function stepMatch (s: MatchState, dtMs: number, inputs: readonly (Fighte
         const gone = new Set(res.detonated.map((b) => b.id));
         s.bombs = s.bombs.filter((b) => !gone.has(b.id));
 
+        const byId = new Map(res.detonated.map((b) => [b.id, b]));
         for (const c of res.cells)
         {
             const k = idx(s.grid, c.x, c.y);
             const prev = s.flames.get(k);
             const axis: BlastAxis = prev && prev.axis !== c.axis ? 'center' : c.axis;
-            s.flames.set(k, { x: c.x, y: c.y, ms: s.rules.flameMs, axis, tip: c.tip && (!prev || prev.tip) });
+            const src = c.bombId !== undefined ? byId.get(c.bombId) : undefined;
+            s.flames.set(k, { x: c.x, y: c.y, ms: s.rules.flameMs, axis, tip: c.tip && (!prev || prev.tip), owner: src?.owner ?? null, revenge: !!src?.thrown });
         }
         events.push({ type: 'explosion', bombIds: res.detonated.map((b) => b.id), cells: res.cells });
+
+        // Itens já expostos queimam; os revelados por esta explosão ficam.
+        for (const c of res.cells)
+        {
+            const k = idx(s.grid, c.x, c.y);
+            if (s.items.delete(k)) events.push({ type: 'item-burned', x: c.x, y: c.y });
+        }
 
         for (const b of res.blocks)
         {
             setTile(s.grid, b.x, b.y, 'floor');
             events.push({ type: 'block-destroyed', x: b.x, y: b.y });
+            const kind = rollItem(s);
+            if (kind)
+            {
+                s.items.set(idx(s.grid, b.x, b.y), { x: b.x, y: b.y, kind });
+                events.push({ type: 'item-dropped', x: b.x, y: b.y, kind });
+            }
+        }
+    }
+
+    // Morte súbita: a arena se fecha em espiral.
+    if (s.closeOrder.length > 0)
+    {
+        if (!s.suddenDeath && s.timeLeftMs <= s.rules.suddenDeathMs)
+        {
+            s.suddenDeath = true;
+            s.nextCloseMs = SUDDEN_GRACE_MS;
+            events.push({ type: 'sudden-death' });
+        }
+        if (s.suddenDeath)
+        {
+            s.nextCloseMs -= dtMs;
+            while (s.nextCloseMs <= 0 && s.closed < s.closeOrder.length)
+            {
+                closeCell(s, s.closeOrder[s.closed++], events);
+                s.nextCloseMs += s.closeEveryMs;
+            }
         }
     }
 
@@ -350,13 +616,8 @@ export function stepMatch (s: MatchState, dtMs: number, inputs: readonly (Fighte
     for (const f of hit)
     {
         const c = occupiedCell(f);
-        f.alive = false;
-        f.hitCell = c;
-        f.eliminatedAtMs = s.elapsedMs;
-        f.x = f.tx = c.x;
-        f.y = f.ty = c.y;
-        f.progress = 0;
-        events.push({ type: 'eliminated', fighterId: f.id, x: c.x, y: c.y });
+        const fl = s.flames.get(idx(s.grid, c.x, c.y));
+        eliminate(s, f, c, 'blast', fl?.owner ?? null, events, !!fl?.revenge);
     }
 
     const result = decideResult(s);
@@ -368,6 +629,79 @@ export function stepMatch (s: MatchState, dtMs: number, inputs: readonly (Fighte
     }
 
     return events;
+}
+
+function eliminate (s: MatchState, f: Fighter, c: Cell, cause: HitCause, by: number | null, events: MatchEvent[], revenge = false): void
+{
+    f.alive = false;
+    f.hitCell = { x: c.x, y: c.y };
+    f.eliminatedAtMs = s.elapsedMs;
+    f.x = f.tx = c.x;
+    f.y = f.ty = c.y;
+    f.progress = 0;
+    events.push(revenge
+        ? { type: 'eliminated', fighterId: f.id, x: c.x, y: c.y, cause, by, revenge }
+        : { type: 'eliminated', fighterId: f.id, x: c.x, y: c.y, cause, by });
+
+    // Vingança: o humano volta como espírito na borda mais próxima de onde caiu.
+    if (s.revenge && f.kind === 'human' && s.track.length > 0)
+    {
+        let k = 0;
+        let best = Infinity;
+        s.track.forEach((t, i) =>
+        {
+            const d = Math.abs(t.x - c.x) + Math.abs(t.y - c.y);
+            if (d < best) { best = d; k = i; }
+        });
+        s.ghosts.set(f.id, { fighterId: f.id, k, moveMs: 0, cooldownMs: s.rules.revengeFirstMs });
+        events.push({ type: 'ghost-joined', fighterId: f.id });
+    }
+}
+
+const ITEM_WEIGHTS: readonly [ItemKind, number][] = [['range', 0.4], ['bomb', 0.35], ['speed', 0.25]];
+
+function rollItem (s: MatchState): ItemKind | null
+{
+    if (s.rules.itemChance <= 0 || s.rng() >= s.rules.itemChance) return null;
+    let r = s.rng();
+    for (const [kind, w] of ITEM_WEIGHTS)
+    {
+        if (r < w) return kind;
+        r -= w;
+    }
+    return 'range';
+}
+
+export function applyItem (s: MatchState, f: Fighter, kind: ItemKind): void
+{
+    f.items++;
+    if (kind === 'range') f.range = Math.min(s.rules.maxRange, f.range + 1);
+    else if (kind === 'bomb') f.maxBombs = Math.min(s.rules.maxBombsCap, f.maxBombs + 1);
+    else f.speed = Math.min(s.rules.maxSpeed, f.speed + s.rules.speedStep);
+}
+
+/** Fecha uma casa: vira parede, apaga esfera/item/raio e derruba quem estiver nela. */
+function closeCell (s: MatchState, c: Cell, events: MatchEvent[]): void
+{
+    const k = idx(s.grid, c.x, c.y);
+    setTile(s.grid, c.x, c.y, 'wall');
+    s.bombs = s.bombs.filter((b) => b.x !== c.x || b.y !== c.y);
+    s.items.delete(k);
+    s.flames.delete(k);
+    events.push({ type: 'cell-closed', x: c.x, y: c.y });
+    for (const f of s.fighters)
+    {
+        if (!f.alive) continue;
+        const occ = occupiedCell(f);
+        if (sameCell(occ, c)) eliminate(s, f, c, 'closed', null, events);
+        else if (touches(f, c))
+        {
+            // Estava saindo ou chegando na casa: fica na outra ponta do passo.
+            f.x = f.tx = occ.x;
+            f.y = f.ty = occ.y;
+            f.progress = 0;
+        }
+    }
 }
 
 /** Decide o resultado depois de aplicar todas as eliminações do passo. */

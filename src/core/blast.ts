@@ -3,7 +3,7 @@ import { DIRS, DIR_VEC, type Cell } from './types';
 
 export type BlastAxis = 'center' | 'h' | 'v';
 
-export interface BlastCell extends Cell { axis: BlastAxis; tip: boolean }
+export interface BlastCell extends Cell { axis: BlastAxis; tip: boolean; /** Primeira esfera cujo raio chegou à casa. */ bombId?: number }
 
 export interface BombLike extends Cell { id: number; range: number }
 
@@ -80,8 +80,8 @@ export function resolveDetonations<B extends BombLike> (g: ArenaGrid, bombs: rea
         {
             const k = idx(g, c.x, c.y);
             const prev = cellMap.get(k);
-            if (!prev) cellMap.set(k, { ...c });
-            else if (prev.axis !== c.axis) cellMap.set(k, { x: c.x, y: c.y, axis: 'center', tip: false });
+            if (!prev) cellMap.set(k, { ...c, bombId: bomb.id });
+            else if (prev.axis !== c.axis) cellMap.set(k, { x: c.x, y: c.y, axis: 'center', tip: false, bombId: prev.bombId });
             else if (prev.tip && !c.tip) prev.tip = false;
 
             const hit = byCell.get(k);

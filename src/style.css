@@ -204,6 +204,11 @@ h1 {
 .chip.out { opacity: 0.45; text-decoration: line-through; }
 .chip .face { display: none; }
 .chip .who { font-weight: 500; color: var(--muted); font-size: 0.72rem; }
+.chip .pw { display: inline-flex; gap: 3px; font-size: 0.72rem; font-weight: 700; }
+.chip .pw i { font-style: normal; }
+.chip .pw .rng { color: #ff8a3d; }
+.chip .pw .bmb { color: #3fd8ff; }
+.chip .pw .spd { color: #a6ff4d; }
 
 #stage {
     position: relative;
@@ -335,6 +340,12 @@ html.touch #bomb-btn { grid-area: bomb; justify-self: end; align-self: center; }
 #result-list .where { margin-left: auto; color: var(--muted); font-size: 0.8rem; text-align: right; }
 
 .r-head { display: grid; gap: 4px; }
+.streak { margin: 2px 0 0; font-weight: 700; color: #ffd23f; }
+.streak::before { content: '🔥 '; }
+.streak.best { animation: pop 0.6s ease-out 0.4s both; }
+@keyframes pop { 0% { transform: scale(0.8); opacity: 0; } 60% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); } }
+.title-stats { margin: 0; font-size: 0.85rem; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .streak.best { animation: none; } }
 .r-map { margin: 0; display: grid; justify-items: center; gap: 2px; }
 .r-map canvas { width: 150px; height: 110px; image-rendering: pixelated; border-radius: 6px; border: 2px solid var(--line); }
 .r-map figcaption { font-size: 0.75rem; color: var(--muted); }
@@ -408,3 +419,54 @@ html.coarse-only .desktop-only { display: none; }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Desafio do dia */
+.btn.daily { display: grid; gap: 2px; height: auto; min-height: 56px; padding: 8px 18px; line-height: 1.2; border-color: #ffd23f88; }
+.btn.daily small { font-size: 0.78rem; font-weight: 500; color: var(--muted); }
+.btn.daily .daily-status { color: #ffd23f; }
+.r-share { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; min-height: 0; }
+.r-share:has(#btn-share[hidden]) { display: none; }
+.btn.small { min-height: 36px; height: 36px; padding: 0 14px; font-size: 0.85rem; }
+#share-msg { font-size: 0.8rem; }
+
+/* Modo atração: rodada de bots atrás da tela inicial */
+#scr-title { position: relative; overflow: hidden; }
+.attract {
+    position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; object-fit: cover;
+    image-rendering: pixelated; opacity: 0.38; pointer-events: none; z-index: 0;
+    filter: saturate(1.1);
+}
+#scr-title::after {
+    content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background: radial-gradient(ellipse at center, var(--bg, #140d24) 0%, transparent 55%), linear-gradient(transparent 60%, #140d24cc);
+    opacity: 0.85;
+}
+#scr-title .title-card { position: relative; z-index: 1; }
+
+/* Vingança: o eliminado segue jogando na borda */
+.chip.out.ghost { opacity: 0.85; text-decoration: none; border-style: dashed; }
+.chip .gh { font-size: 0.8rem; }
+
+/* Controles (gamepad) */
+.toast {
+    position: fixed; left: 50%; bottom: calc(16px + var(--safe-b, 0px)); transform: translateX(-50%); z-index: 50;
+    padding: 10px 16px; border-radius: 12px; background: #1f1538ee; border: 2px solid #ffd23f88;
+    font-weight: 700; font-size: 0.9rem; pointer-events: none; animation: toast-in 0.25s ease-out;
+}
+@keyframes toast-in { from { transform: translate(-50%, 12px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+html.pad-nav :focus { outline: 3px solid #ffd23f; outline-offset: 3px; }
+html.has-pad .keys-hint.desktop-only { display: block; }
+html.pad-nav .opt input:focus + span { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+/* Série melhor de 3/5 */
+.chip .pips { font-size: 0.7rem; letter-spacing: 1px; color: var(--c); }
+.series-line { margin: 4px 0 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 12px; font-size: 0.85rem; }
+.series-line .sp { display: inline-flex; gap: 4px; align-items: center; }
+.series-line .sp i { font-style: normal; color: var(--c); letter-spacing: 1px; }
+.series-line .sp.champ b { color: #ffd23f; }
+.series-line .sp.champ b::before { content: '🏆 '; }
+
+/* Escada de dificuldade */
+.btn.ladder { border-color: #a6ff4d88; }
+.btn.ladder .daily-status { color: #a6ff4d; letter-spacing: 0.5px; }

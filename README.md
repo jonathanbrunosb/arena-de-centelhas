@@ -9,6 +9,18 @@ sem conta, sem servidor e sem serviços pagos. Os bots são algoritmos locais.
 ## Como jogar
 
 - Toque/clique em **Jogar**, monte a partida (quem joga, lutadores, bots e arena) e **Começar**.
+- Ou toque em **⚡ Desafio do dia**: a mesma partida para todos no dia (arena, nível dos bots, itens e
+  decisões dos bots vêm de uma semente da data local). O jogo guarda tentativas e melhor tempo; a revanche
+  repete o desafio. O link `?desafio=AAAA-MM-DD` abre o jogo com o desafio em destaque.
+- Ou toque em **🪜 Escada de dificuldade**: nove degraus no solo, de 1 bot Calmo até 3 bots Afiados,
+  passando pelas quatro arenas. Vencer o degrau mais alto liberado libera o próximo (o botão do resultado
+  vira **Próximo degrau**); perder deixa você tentar de novo. Progresso e melhor tempo por degrau ficam
+  no aparelho. A montagem livre continua com todos os níveis abertos.
+- **Compartilhar resultado** (depois de vencer ou em qualquer tentativa do desafio): usa o compartilhamento
+  do celular ou copia um texto curto com tempo, derrubadas, itens, ordem de queda e o link. Não envia nada
+  a servidor nenhum.
+- Atrás da tela inicial, quatro bots jogam rodadas curtas de verdade (parado com *movimento reduzido*).
+- Quando a rodada acaba com uma queda, a câmera desacelera e aproxima da casa da última queda.
 - Solte a esfera, saia do alcance do raio (2 casas em cruz) e derrube os adversários.
 - O raio para em paredes, atravessa água e quebra só o primeiro bloco de cada direção.
 - Arenas: **Ilha da Lagoa** (anel de areia em volta de uma lagoa que o raio atravessa),
@@ -16,7 +28,23 @@ sem conta, sem servidor e sem serviços pagos. Os bots são algoritmos locais.
   (quatro alas em volta de um núcleo fechado) e **Arena do Torneio** (pátio murado com
   ringue central aberto).
   Esferas atingidas explodem juntas (reação em cadeia).
+- **Itens:** 30% dos blocos quebrados revelam um item — **✦** +1 alcance (até 5), **●** +1 esfera
+  simultânea (até 4) ou **»** mais velocidade (até 6 casas/s). Item já exposto queima se outro raio o atingir.
+  O placar mostra os atributos de cada lutador.
+- **Morte súbita:** nos últimos 30 s a arena se fecha em espiral, de fora para dentro (três anéis).
+  As casas que vão fechar piscam em vermelho; quem estiver nelas cai. O duelo final é no centro.
+- **Vingança (dupla):** quem cai não fica assistindo. Volta como espírito na borda da arena,
+  anda por ela com as próprias teclas (WASD ou setas) e arremessa uma esfera 3 casas para dentro com
+  Espaço/Enter, uma a cada 5 s (a primeira 1,5 s depois de cair). As derrubadas valem e aparecem como
+  "(vingança)" no resultado. Espíritos não podem ser atingidos e não voltam à arena.
+- **Melhor de 3 ou de 5** (etapa *Formato* da montagem): leva a série quem vencer 2 (ou 3) rodadas.
+  Os adversários são os mesmos em todas as rodadas; empates não dão ponto. Bolinhas no placar e no
+  resultado mostram quem está na frente, e o botão vira **Próxima rodada** e, no fim, **Nova série**.
+  Na série a rodada vai até o fim mesmo se você cair (alguém precisa levar o ponto) — os bots terminam
+  em velocidade 3×. No solo, a sequência de vitórias passa a contar séries vencidas.
 - Último de pé vence. Se ninguém sobrar, ou se o tempo acabar com mais de um de pé, é empate.
+- O resultado mostra quem derrubou quem e, no solo, a **sequência de vitórias** e o recorde (guardados
+  só no aparelho; a tela inicial mostra o histórico).
 - No solo, a rodada termina quando você cai, para a revanche ser imediata.
 
 ### Tela
@@ -36,8 +64,14 @@ reenquadra a arena sem perder nada.
 | Teclado — Jogador 2 | Setas | Enter | |
 | Teclado — modo solo | WASD **ou** setas | Espaço **ou** Enter | |
 | Celular | Direcional (segure e deslize) | Botão ● (outro polegar) | ⏸ pausa · 🔊 som |
+| Controle (gamepad) | Direcional ou analógico esquerdo | A ou X | Start pausa/continua · B volta · nos menus o direcional navega e A confirma |
 
-Os menus aceitam Tab/setas, Enter para confirmar e clique/toque. Ao trocar de aba ou de
+Os menus aceitam Tab/setas, Enter para confirmar e clique/toque — e também controle.
+**Controles:** qualquer controle com mapeamento padrão (Xbox, PlayStation, Switch Pro e a maioria dos
+genéricos, por USB ou Bluetooth). O controle 1 é o Jogador 1 e o controle 2 é o Jogador 2 (no solo,
+qualquer controle move você); dá para misturar, por exemplo controle no Jogador 1 e setas + Enter no
+Jogador 2. Em celular e tablet a **dupla** aparece quando há dois controles conectados. Desconectar um
+controle no meio da partida pausa o jogo; quando o controle tem vibração, ela marca explosões e quedas. Ao trocar de aba ou de
 aplicativo, a partida pausa e só volta com **Continuar**.
 
 ### Montar a partida
@@ -57,8 +91,9 @@ contra todos; em duelos os inícios ficam em cantos opostos.
 
 ### Regras (valores iniciais, em `src/core/rules.ts`)
 
-Grade 15 × 11 · rodada de 90 s · pavio de 2 s · alcance 2 · 1 esfera ativa por lutador ·
-velocidade 4 casas/s · mesmo tamanho de colisão para todos.
+Grade 15 × 11 · rodada de 90 s · pavio de 2 s · alcance inicial 2 · 1 esfera ativa no início ·
+velocidade inicial 4 casas/s · itens em 30% dos blocos · morte súbita nos últimos 30 s (3 anéis) ·
+mesmo tamanho de colisão e mesmos atributos iniciais para todos.
 
 ## Rodar localmente
 
@@ -162,7 +197,10 @@ testes continuam iguais e o Phaser pode usar o JSON só para decoração.
   Torneio). Faltam 8. As vistas oblíquas recebidas servem de referência para uma futura
   câmera inclinada; o jogo hoje usa a vista de cima.
 - Arte inspirada em franquias só entra com autorização do titular (veja `CREDITS.md`).
-- Ideias: itens de alcance/velocidade, placar de melhor de 3, controle por gamepad.
+- Itens e morte súbita: prontos (0.2.0). Desafio do dia, compartilhar, modo atração e câmera lenta
+  final: prontos (0.3.0). Vingança dos eliminados na dupla: pronta (0.4.0). Controle (gamepad): pronto (0.5.0). Melhor de 3/5: pronta (0.6.0). Escada de dificuldade: pronta (0.7.0).
+- Próximas oportunidades, priorizadas com dados: `docs/INSPECAO-JOGABILIDADE.md`
+  (voltar à arena pela vingança, tutorial na primeira rodada, música).
 
 ## Arte, direitos e referências
 

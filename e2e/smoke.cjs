@@ -151,7 +151,7 @@ async function desktop (browser)
     const hits = s.fighters.filter((f) => !f.alive).length;
     const markers = await page.$$eval('#result-list li', (els) => els.map((e) => e.textContent));
     record(t.profile, 'rodada solo completa com resultado', !!title, `${title} | ${JSON.stringify(s.result)} | caídos ${hits}`);
-    record(t.profile, 'resultado lista as casas atingidas', markers.filter((m) => m.includes('Atingido')).length === hits, markers.join(' / '));
+    record(t.profile, 'resultado lista as casas atingidas', markers.filter((m) => m.includes('✖')).length === hits, markers.join(' / '));
     await page.screenshot({ path: path.join(OUT, 'notebook-resultado.png') });
     const remFocus = await page.evaluate(() => document.activeElement.id);
     await page.keyboard.press('Enter');
@@ -319,6 +319,322 @@ async function mobile (browser, name, device)
     await t.ctx.close();
 }
 
+
+/** Escada de dificuldade: botão na tela inicial, degrau em jogo, derrota mantém o degrau, progresso salvo. */
+async function ladder (browser)
+{
+    const t = await open(browser, 'escada', { viewport: { width: 1366, height: 768 } });
+    const { page } = t;
+    const info = await page.textContent('#ladder-info');
+    const status = await page.textContent('#ladder-status');
+    record(t.profile, 'tela inicial mostra o degrau 1 e a barra de progresso', /Degrau 1 de 9 · 1 bot calmo/.test(info) && /▱{9} · 0 de 9 vencidos/.test(status), `${info} | ${status}`);
+    await page.screenshot({ path: path.join(OUT, 'escada-inicio.png') });
+
+    await page.click('#btn-ladder');
+    await page.waitForSelector('#banner:not([hidden])');
+    const banner = await page.textContent('#banner');
+    const s0 = await waitFor(page, (x) => x.phase === 'playing');
+    record(t.profile, 'degrau 1: você contra 1 bot calmo', /Degrau 1 de 9/.test(banner) && s0.fighters.length === 2 && s0.ladder && s0.ladder.at === 0, banner);
+
+    // Parado, você cai: o degrau não avança e o botão vira "Tentar de novo".
+    await page.evaluate(() => window.__arena.setSpeed(12));
+    await waitFor(page, (x) => x.phase === 'over', 120000, 50);
+    await page.waitForSelector('#ov-result:not([hidden])');
+    await sleep(700);
+    const end = await snap(page);
+    const won = end.result.kind === 'win' && end.result.winnerId === 0;
+    const line = await page.textContent('#result-streak');
+    const btn = await page.textContent('#btn-rematch');
+    record(t.profile, 'resultado da escada mostra o degrau e o próximo passo', won
+        ? /Degrau 1 vencido/.test(line) && btn === 'Próximo degrau' && end.ladder.unlocked === 1
+        : /Degrau 1 de 9 .* tente de novo/.test(line) && btn === 'Tentar de novo' && end.ladder.unlocked === 0, `${line} | ${btn}`);
+    await page.click('#btn-rematch');
+    const again = await waitFor(page, (x) => x.phase === 'countdown' || x.phase === 'playing');
+    record(t.profile, 'o botão principal joga o degrau certo', again.ladder && again.ladder.at === (won ? 1 : 0));
+
+    // Progresso salvo (8 degraus vencidos) aparece ao voltar à tela inicial.
+    await page.evaluate(() => localStorage.setItem('arena-centelhas:ladder', JSON.stringify({ unlocked: 8, best: [40000, 41000, 42000, 43000, 44000, 45000, 46000, 47000, null], completed: false })));
+    await page.reload({ waitUntil: 'load' });
+    const info2 = await page.textContent('#ladder-info');
+    const status2 = await page.textContent('#ladder-status');
+    record(t.profile, 'progresso salvo: degrau 9 liberado (3 bots afiados)', /Degrau 9 de 9 · 3 bots afiados/.test(info2) && /▰{8}▱ · 8 de 9 vencidos/.test(status2), `${info2} | ${status2}`);
+    record(t.profile, 'sem erros no console', t.errors.length === 0, t.errors.join(' | '));
+    await t.ctx.close();
+}
+
+/** Série melhor de 3: placar, mesmos bots, próxima rodada, nova série; rodada segue depois que você cai. */
+async function bestOfThree (browser)
+{
+    const t = await open(browser, 'melhor de 3', { viewport: { width: 1366, height: 768 } });
+    const { page } = t;
+    await page.evaluate(() => localStorage.setItem('arena-centelhas:config', JSON.stringify({ mode: 'solo', p1: 'ivo', p2: 'nacre', arena: 'coliseu', bots: 'afiado', botCount: 3, bestOf: 3 })));
+    await page.reload({ waitUntil: 'load' });
+    await page.click('#btn-play');
+    const summary = await page.textContent('#setup-summary');
+    record(t.profile, 'formato aparece no resumo da partida', /melhor de 3/.test(summary), summary);
+    await page.click('#btn-start');
+    await page.waitForSelector('#banner:not([hidden])');
+    const banner1 = await page.textContent('#banner');
+    const r1 = await waitFor(page, (x) => x.phase === 'playing');
+    const pipsHud = await page.$$eval('#hud-players .pips', (els) => els.length);
+    record(t.profile, 'faixa "Rodada 1 · melhor de 3" e bolinhas no placar', /Rodada 1 · melhor de 3/.test(banner1) && pipsHud === 4, `${banner1} | ${pipsHud}`);
+
+    // Você fica parado: cai, e a rodada continua até um bot levar o ponto.
+    await page.evaluate(() => window.__arena.setSpeed(8));
+    const fell = await waitFor(page, (x) => !x.fighters[0].alive || x.phase === 'over', 60000, 50);
+    const keepsGoing = fell.phase !== 'over' || (fell.result && fell.result.kind !== 'humans-out');
+    const sp = (await snap(page)).speed;
+    await waitFor(page, (x) => x.phase === 'over', 90000, 50);
+    await page.waitForSelector('#ov-result:not([hidden])');
+    await sleep(700);
+    const end1 = await snap(page);
+    record(t.profile, 'depois que você cai a rodada vai até o fim (e acelera 3×)', fell.phase !== 'over' && keepsGoing && end1.result.kind !== 'humans-out' && sp >= 8 * 3, `${JSON.stringify(end1.result)} · velocidade ${sp}`);
+    const h1 = await page.textContent('#result-h');
+    const btn1 = await page.textContent('#btn-rematch');
+    const line1 = await page.isVisible('#result-series');
+    record(t.profile, 'resultado mostra "Rodada 1", placar da série e "Próxima rodada"', /^Rodada 1/.test(h1) && btn1 === 'Próxima rodada' && line1 && end1.series.played === 1, `${h1} | ${btn1}`);
+    await page.screenshot({ path: path.join(OUT, 'serie-rodada1.png') });
+
+    let r = r1;
+    let rounds = 1;
+    while (rounds < 6)
+    {
+        await page.click('#btn-rematch');
+        r = await waitFor(page, (x) => x.phase === 'playing');
+        if (rounds === 1)
+        {
+            const same = r.fighters.map((f) => f.characterId).join() === r1.fighters.map((f) => f.characterId).join();
+            record(t.profile, 'mesmos adversários em todas as rodadas da série', same, r.fighters.map((f) => f.characterId).join());
+        }
+        await page.evaluate(() => window.__arena.setSpeed(12));
+        await waitFor(page, (x) => x.phase === 'over', 120000, 50);
+        rounds++;
+        await page.waitForSelector('#ov-result:not([hidden])');
+        await sleep(700);
+        // O placar da série é registrado quando o resultado aparece.
+        if ((await snap(page)).series.champion !== null) break;
+    }
+    const fin = await snap(page);
+    const h2 = await page.textContent('#result-h');
+    const btn2 = await page.textContent('#btn-rematch');
+    record(t.profile, 'série decidida: título da série e botão "Nova série"', fin.series.champion !== null && /série/i.test(h2) && btn2 === 'Nova série' && Math.max(...fin.series.wins) === 2, `${h2} | ${JSON.stringify(fin.series)}`);
+    await page.screenshot({ path: path.join(OUT, 'serie-final.png') });
+    await page.click('#btn-rematch');
+    await page.waitForSelector('#banner:not([hidden])');
+    const nb = await page.textContent('#banner');
+    const ns = await snap(page);
+    record(t.profile, '"Nova série" zera o placar', /Rodada 1/.test(nb) && ns.series.played === 0 && ns.series.wins.every((w) => w === 0), nb);
+    record(t.profile, 'sem erros no console', t.errors.length === 0, t.errors.join(' | '));
+    await t.ctx.close();
+}
+
+/** Controle simulado: substitui navigator.getGamepads (o Chromium de teste não tem controle físico). */
+const FAKE_PADS = () =>
+{
+    const pads = [null, null];
+    const mk = (index) => ({ index, id: 'Controle de teste', connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) });
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => pads });
+    window.__pad = {
+        connect: (i) => { pads[i] = mk(i); window.dispatchEvent(new Event('gamepadconnected')); },
+        disconnect: (i) => { pads[i] = null; window.dispatchEvent(new Event('gamepaddisconnected')); },
+        set: (i, b, on) => { pads[i].buttons[b].pressed = on; pads[i].buttons[b].value = on ? 1 : 0; },
+    };
+};
+const BTN = { a: 0, b: 1, start: 9, up: 12, down: 13, left: 14, right: 15 };
+
+async function gamepad (browser)
+{
+    const t = await open(browser, 'controle (gamepad)', { viewport: { width: 1366, height: 768 } });
+    const { page } = t;
+    await page.addInitScript(FAKE_PADS);
+    await page.reload({ waitUntil: 'load' });
+    const press = async (i, b, ms = 90) => { await page.evaluate(([i, b]) => window.__pad.set(i, b, true), [i, b]); await sleep(ms); await page.evaluate(([i, b]) => window.__pad.set(i, b, false), [i, b]); await sleep(90); };
+    const hold = async (i, b, on) => page.evaluate(([i, b, on]) => window.__pad.set(i, b, on), [i, b, on]);
+    const screen = () => page.evaluate(() => ['title', 'setup', 'game'].find((n) => !document.getElementById(`scr-${n}`).hidden));
+
+    await page.evaluate(() => window.__pad.connect(0));
+    await sleep(200);
+    const toast = await page.textContent('#toast');
+    const keys = await page.textContent('#keys-hint');
+    record(t.profile, 'conectar avisa "Controle 1 · Jogador 1" e troca as dicas', /Controle 1 conectado · Jogador 1/.test(toast) && /A confirma/.test(keys), `${toast} | ${keys}`);
+
+    await press(0, BTN.a);
+    record(t.profile, 'A confirma no menu (Jogar → montar partida)', (await screen()) === 'setup');
+    const f0 = await page.evaluate(() => document.activeElement && document.activeElement.outerHTML.slice(0, 60));
+    await press(0, BTN.down);
+    const f1 = await page.evaluate(() => document.activeElement && document.activeElement.outerHTML.slice(0, 60));
+    record(t.profile, 'direcional move o foco no menu', f0 !== f1, `${f0} → ${f1}`);
+    await press(0, BTN.b);
+    record(t.profile, 'B volta para a tela inicial', (await screen()) === 'title');
+
+    await page.evaluate(() => document.getElementById('btn-play').focus());
+    await press(0, BTN.a);
+    await page.evaluate(() => document.getElementById('btn-start').focus());
+    await press(0, BTN.a);
+    const s0 = await waitFor(page, (x) => x.phase === 'playing');
+    await hold(0, BTN.right, true); await hold(0, BTN.down, false);
+    await sleep(450);
+    await hold(0, BTN.right, false);
+    let s1 = await snap(page);
+    if (s1.fighters[0].x === s0.fighters[0].x && s1.fighters[0].tx === s0.fighters[0].tx)
+    {
+        await hold(0, BTN.down, true); await sleep(450); await hold(0, BTN.down, false);
+        s1 = await snap(page);
+    }
+    record(t.profile, 'direcional do controle move o lutador', s1.fighters[0].x !== s0.fighters[0].x || s1.fighters[0].y !== s0.fighters[0].y || s1.fighters[0].tx !== s0.fighters[0].tx || s1.fighters[0].ty !== s0.fighters[0].ty);
+    await press(0, BTN.a);
+    record(t.profile, 'A solta a esfera', (await snap(page)).bombs >= 1);
+    await press(0, BTN.start);
+    record(t.profile, 'Start pausa', (await snap(page)).phase === 'paused');
+    await press(0, BTN.start);
+    record(t.profile, 'Start continua', (await snap(page)).phase === 'playing');
+    await page.evaluate(() => window.__pad.disconnect(0));
+    await sleep(200);
+    record(t.profile, 'desconectar o controle pausa a partida', (await snap(page)).phase === 'paused', await page.textContent('#pause-why'));
+
+    // Dupla com dois controles: o controle 2 move o Jogador 2.
+    await page.evaluate(() => localStorage.setItem('arena-centelhas:config', JSON.stringify({ mode: 'local', p1: 'ivo', p2: 'nacre', arena: 'coliseu', bots: 'calmo', botCount: 0 })));
+    await page.reload({ waitUntil: 'load' });
+    await page.evaluate(() => { window.__pad.connect(0); window.__pad.connect(1); });
+    await sleep(200);
+    await page.click('#btn-play');
+    await page.click('#btn-start');
+    const d0 = await waitFor(page, (x) => x.phase === 'playing');
+    for (const b of [BTN.left, BTN.up])
+    {
+        await hold(1, b, true); await sleep(400); await hold(1, b, false);
+    }
+    const d1 = await snap(page);
+    const moved = (i) => d1.fighters[i].x !== d0.fighters[i].x || d1.fighters[i].y !== d0.fighters[i].y;
+    record(t.profile, 'dupla: controle 2 move só o Jogador 2', moved(1) && !moved(0), JSON.stringify(d1.fighters.map((f) => [f.x, f.y])));
+    record(t.profile, 'sem erros no console', t.errors.length === 0, t.errors.join(' | '));
+    await t.ctx.close();
+
+    // Celular: sem teclado, a dupla só aparece com dois controles.
+    const m = await open(browser, 'celular + 2 controles', { ...devices['Pixel 7'] });
+    await m.page.addInitScript(FAKE_PADS);
+    await m.page.reload({ waitUntil: 'load' });
+    await m.page.tap('#btn-play');
+    const hiddenBefore = await m.page.$eval('#fs-mode', (el) => el.hidden);
+    await m.page.evaluate(() => { window.__pad.connect(0); window.__pad.connect(1); });
+    await sleep(200);
+    const hiddenAfter = await m.page.$eval('#fs-mode', (el) => el.hidden);
+    record(m.profile, 'dupla aparece no celular com dois controles', hiddenBefore && !hiddenAfter);
+    await m.ctx.close();
+}
+
+/** Dupla: quem cai vira espírito na borda, anda e arremessa esferas (vingança). */
+async function revenge (browser)
+{
+    const t = await open(browser, 'dupla: vingança', { viewport: { width: 1366, height: 768 } });
+    const { page } = t;
+    await page.evaluate(() => localStorage.setItem('arena-centelhas:config', JSON.stringify({ mode: 'local', p1: 'ivo', p2: 'nacre', arena: 'coliseu', bots: 'afiado', botCount: 2 })));
+    let ghost = null;
+    for (let attempt = 0; attempt < 3 && !ghost; attempt++)
+    {
+        await page.reload({ waitUntil: 'load' });
+        await page.click('#btn-play');
+        await page.click('#btn-start');
+        await waitFor(page, (x) => x.phase === 'playing');
+        await page.evaluate(() => window.__arena.setSpeed(4));
+        const s = await waitFor(page, (x) => x.ghosts.length > 0 || x.phase === 'over', 40000, 50);
+        await page.evaluate(() => window.__arena.setSpeed(1));
+        if (s.phase !== 'over' && s.ghosts.length > 0) ghost = s.ghosts[0];
+    }
+    record(t.profile, 'humano eliminado vira espírito na borda', !!ghost && (ghost.cell.x === 0 || ghost.cell.y === 0 || ghost.cell.x === 14 || ghost.cell.y === 10 || ghost.cell.x === 10 || ghost.cell.y === 14), JSON.stringify(ghost));
+    if (!ghost) { await t.ctx.close(); return; }
+    const chip = await page.$eval('#hud-players', (el) => el.innerHTML.includes('ghost'));
+    const banner = await page.textContent('#banner');
+    record(t.profile, 'placar e faixa avisam a vingança', chip && /vingança/.test(banner || ''), banner);
+
+    const keys = ghost.id === 0 ? { a: 'KeyD', b: 'KeyS', bomb: 'Space' } : { a: 'ArrowRight', b: 'ArrowDown', bomb: 'Enter' };
+    const before = ghost.cell;
+    await page.keyboard.down(keys.a); await sleep(500); await page.keyboard.up(keys.a);
+    let g = (await snap(page)).ghosts.find((x) => x.id === ghost.id);
+    if (g && g.cell.x === before.x && g.cell.y === before.y) { await page.keyboard.down(keys.b); await sleep(500); await page.keyboard.up(keys.b); }
+    g = (await snap(page)).ghosts.find((x) => x.id === ghost.id);
+    record(t.profile, 'espírito anda pela borda com as teclas do jogador', !!g && (g.cell.x !== before.x || g.cell.y !== before.y), `${JSON.stringify(before)} → ${JSON.stringify(g && g.cell)}`);
+
+    await waitFor(page, (x) => { const h = x.ghosts.find((y) => y.id === ghost.id); return x.phase === 'over' || (h && h.cooldownMs <= 0); }, 10000, 50);
+    await page.keyboard.press(keys.bomb);
+    await sleep(120);
+    const after = await snap(page);
+    const h = after.ghosts.find((x) => x.id === ghost.id);
+    record(t.profile, 'espírito arremessa uma esfera e recarrega', after.phase === 'over' || (!!h && h.cooldownMs > 4000), `recarga ${h && Math.round(h.cooldownMs)}`);
+    await sleep(150);
+    await page.screenshot({ path: path.join(OUT, 'dupla-vinganca.png') });
+    record(t.profile, 'sem erros no console', t.errors.length === 0, t.errors.join(' | '));
+    await t.ctx.close();
+}
+
+/** Modo atração, desafio do dia, câmera lenta final e compartilhar. */
+async function engagement (browser)
+{
+    const t = await open(browser, 'retenção 1280×720', { viewport: { width: 1280, height: 720 }, permissions: ['clipboard-read', 'clipboard-write'] });
+    const { page } = t;
+    const frame = () => page.$eval('#attract', (c) => c.toDataURL());
+
+    await sleep(600);
+    const a0 = await frame();
+    await sleep(900);
+    const a1 = await frame();
+    record(t.profile, 'modo atração: bots jogando atrás da tela inicial', a0 !== a1);
+    await page.screenshot({ path: path.join(OUT, 'inicio-modo-atracao.png') });
+    const info = await page.textContent('#daily-info');
+    record(t.profile, 'botão do desafio mostra arena e nível', /bots (atentos|afiados)/.test(info), info);
+
+    await page.click('#btn-daily');
+    const s0 = await waitFor(page, (x) => x.phase === 'countdown' || x.phase === 'playing');
+    await page.waitForSelector('#banner:not([hidden])', { timeout: 10000 });
+    const banner = await page.textContent('#banner');
+    record(t.profile, 'desafio do dia começa com 3 bots e faixa do dia', s0.fighters.length === 4 && /Desafio de/.test(banner) && !!s0.daily, banner);
+    const b0 = await frame();
+    await sleep(500);
+    record(t.profile, 'modo atração para durante a partida', b0 === (await frame()));
+    await page.screenshot({ path: path.join(OUT, 'desafio-inicio.png') });
+
+    await sleep(1500);
+    const zPlay = (await snap(page)).cameraZoom;
+    await page.evaluate(() => window.__arena.setSpeed(12));
+    const over = await waitFor(page, (x) => x.phase === 'over', 30000, 50);
+    await page.evaluate(() => window.__arena.setSpeed(1));
+    await sleep(500);
+    const z = await snap(page);
+    const timeout = over.result && over.result.kind === 'draw' && over.result.reason === 'timeout';
+    record(t.profile, 'câmera lenta com zoom na última queda', timeout || z.cameraZoom > zPlay * 1.5, `zoom ${zPlay} → ${z.cameraZoom}`);
+    await page.screenshot({ path: path.join(OUT, 'camera-lenta.png') });
+
+    await page.waitForSelector('#ov-result:not([hidden])', { timeout: 5000 });
+    await sleep(700);
+    const line = await page.textContent('#result-streak');
+    record(t.profile, 'resultado registra a tentativa do desafio', /Desafio de .*tentativa 1/.test(line), line);
+    await page.click('#btn-share');
+    await sleep(300);
+    const msg = await page.textContent('#share-msg');
+    const clip = await page.evaluate(() => navigator.clipboard.readText().catch(() => ''));
+    record(t.profile, 'compartilhar copia o texto do desafio com link', /Desafio de/.test(clip) && /desafio=\d{4}-\d{2}-\d{2}/.test(clip) && /copiado|Compartilhado/.test(msg), clip.split('\n').join(' | '));
+    await page.screenshot({ path: path.join(OUT, 'desafio-resultado.png') });
+
+    await page.click('#btn-rematch');
+    const r = await waitFor(page, (x) => x.phase === 'countdown' || x.phase === 'playing');
+    record(t.profile, 'revanche repete o mesmo desafio', r.daily === s0.daily && r.timeLeftMs > 89000);
+    await page.keyboard.press('Escape');
+    await page.click('#btn-quit');
+    await sleep(300);
+    const status = await page.textContent('#daily-status');
+    record(t.profile, 'tela inicial mostra a situação do desafio de hoje', /tentativa|Vencido/.test(status), status);
+    record(t.profile, 'sem erros no console', t.errors.length === 0, t.errors.join(' | '));
+    await t.ctx.close();
+
+    const rm = await open(browser, 'movimento reduzido', { viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
+    await sleep(1200);
+    const still0 = await rm.page.$eval('#attract', (c) => c.toDataURL());
+    await sleep(600);
+    const still1 = await rm.page.$eval('#attract', (c) => c.toDataURL());
+    record(rm.profile, 'modo atração fica parado com movimento reduzido', still0 === still1 && rm.errors.length === 0, rm.errors.join(' | '));
+    await rm.ctx.close();
+}
+
 (async () =>
 {
     const browser = await chromium.launch();
@@ -326,6 +642,11 @@ async function mobile (browser, name, device)
     {
         await desktop(browser);
         await localTwo(browser);
+        await engagement(browser);
+        await revenge(browser);
+        await gamepad(browser);
+        await bestOfThree(browser);
+        await ladder(browser);
         await mobile(browser, 'iPhone 13 (emulado)', devices['iPhone 13']);
         await mobile(browser, 'Pixel 7 (emulado)', devices['Pixel 7']);
         await mobile(browser, 'Android estreito 320 px (emulado)', devices['Galaxy S9+']);

@@ -18,12 +18,24 @@
 
         <!-- Tela inicial -->
         <section id="scr-title" class="screen" aria-labelledby="title-h">
+            <canvas id="attract" class="attract" aria-hidden="true"></canvas>
             <div class="title-card">
                 <img class="title-orb" src="/apple-touch-icon.png" alt="" width="88" height="88" />
                 <h1 id="title-h">Arena de Centelhas</h1>
                 <p class="tagline">Solte a esfera, fuja do raio e seja o último de pé.</p>
                 <button id="btn-play" class="btn primary big" type="button">Jogar</button>
-                <p class="keys-hint desktop-only">Enter confirma · Tab navega · Esc pausa</p>
+                <button id="btn-daily" class="btn daily" type="button" aria-describedby="daily-info daily-status">
+                    <b>⚡ Desafio do dia</b>
+                    <small id="daily-info"></small>
+                    <small id="daily-status" class="daily-status"></small>
+                </button>
+                <button id="btn-ladder" class="btn daily ladder" type="button">
+                    <b>🪜 Escada de dificuldade</b>
+                    <small id="ladder-info"></small>
+                    <small id="ladder-status" class="daily-status"></small>
+                </button>
+                <p id="title-stats" class="title-stats" hidden></p>
+                <p id="keys-hint" class="keys-hint desktop-only">Enter confirma · Tab navega · Esc pausa</p>
                 <p class="credits-link"><a href="https://github.com/jonathanbrunosb/arena-de-centelhas" rel="noopener">Código aberto (MIT)</a></p>
             </div>
         </section>
@@ -73,6 +85,15 @@
                 <fieldset id="fs-arena" class="group">
                     <legend><span class="step" aria-hidden="true"></span> Arena</legend>
                     <div class="options row arenas"></div>
+                </fieldset>
+
+                <fieldset id="fs-format" class="group">
+                    <legend><span class="step" aria-hidden="true"></span> Formato</legend>
+                    <div class="options row">
+                        <label class="opt"><input type="radio" name="bestOf" value="1" checked /><span><b>Rodada única</b><small>revanche na hora</small></span></label>
+                        <label class="opt"><input type="radio" name="bestOf" value="3" /><span><b>Melhor de 3</b><small>leva quem vencer 2</small></span></label>
+                        <label class="opt"><input type="radio" name="bestOf" value="5" /><span><b>Melhor de 5</b><small>leva quem vencer 3</small></span></label>
+                    </div>
                 </fieldset>
 
                 <div class="actions">
@@ -125,6 +146,12 @@
                     <div class="r-head">
                         <h2 id="result-h" tabindex="-1"></h2>
                         <p id="result-sub" class="muted"></p>
+                        <p id="result-series" class="series-line" hidden></p>
+                        <p id="result-streak" class="streak" hidden></p>
+                        <div class="r-share">
+                            <button id="btn-share" class="btn small" type="button" hidden>Compartilhar resultado</button>
+                            <span id="share-msg" class="muted" aria-live="polite"></span>
+                        </div>
                     </div>
                     <figure class="r-map">
                         <canvas id="result-map" width="150" height="110" role="img" aria-label="Mapa com as casas onde cada lutador foi atingido"></canvas>
@@ -140,6 +167,7 @@
             </div>
         </section>
     </div>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
     <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

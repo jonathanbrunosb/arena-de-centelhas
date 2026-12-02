@@ -1,3 +1,99 @@
+# Relatório de testes — versão 0.7.0 (02/12/2026)
+
+Escada de dificuldade.
+
+- **Automatizados (Vitest): 124/124** — +5: nove degraus em dificuldade crescente e todas as arenas;
+  vencer o degrau mais alto libera o seguinte e perder não muda nada; repetir degrau antigo não pula
+  degraus e melhora o tempo; último degrau completa a escada uma vez só; progresso salvo inválido é corrigido.
+- **Navegador: 121/121** — +6 no perfil *escada* (degrau 1 e barra na tela inicial, degrau 1 contra 1 bot
+  Calmo, resultado com o degrau e "Tentar de novo", botão joga o degrau certo, progresso salvo mostra o
+  degrau 9, 0 erros). Tela inicial com os três botões cabe sem rolagem no iPhone 13 e em 320 × 568.
+- **Limite:** o navegador automatizado não consegue vencer uma rodada como humano; o caminho de vitória
+  ("Próximo degrau", degrau liberado) está coberto pelos testes automatizados da escada.
+
+---
+
+# Relatório de testes — versão 0.6.0 (02/12/2026)
+
+Série melhor de 3/5.
+
+- **Automatizados (Vitest): 119/119** — +5: vitórias necessárias (1/2/3), campeão da melhor de 3, empate
+  sem ponto, série decidida não muda e não altera o original, bolinhas do placar.
+- **Navegador: 115/115** — +8 no perfil *melhor de 3* (formato no resumo, faixa "Rodada 1 · melhor de 3"
+  e bolinhas no placar, rodada continua e acelera 3× depois que você cai, resultado com "Rodada 1" e
+  "Próxima rodada", mesmos adversários nas rodadas, série decidida com "Nova série", nova série zera o
+  placar, 0 erros).
+
+---
+
+# Relatório de testes — versão 0.5.0 (02/12/2026)
+
+Suporte a controle (gamepad).
+
+- **Automatizados (Vitest): 114/114** — +6: direcional nas quatro direções, analógico com zona morta e
+  eixo dominante, botões (A/X, B, Start), aperto contado uma vez, botão segurado ao começar não conta,
+  ordem dos controles (Jogador 1/2) e desconexão.
+- **Navegador: 107/107** — +12 com controle simulado (o Chromium de teste não tem controle físico):
+  aviso ao conectar, A confirma, direcional move o foco, B volta, mover, soltar esfera, Start pausa e
+  continua, desconectar pausa, dupla com dois controles (controle 2 move só o Jogador 2), dupla liberada
+  no celular com dois controles, 0 erros.
+- **Pendente:** controles físicos (Xbox, DualSense, Switch Pro; USB e Bluetooth) e Safari/Firefox.
+
+---
+
+# Relatório de testes — versão 0.4.0 (02/12/2026)
+
+Vingança dos eliminados na dupla.
+
+- **Automatizados (Vitest): 108/108** — +5: volta da moldura contínua e sem cantos; humano eliminado vira
+  espírito na borda mais próxima (bot não; sem a opção, ninguém); andar pela borda e virar nas quinas;
+  arremesso só depois da espera, intervalo respeitado e derrubada creditada como vingança; sem casa livre
+  na linha, não arremessa nem gasta a vez.
+- **Navegador: 95/95** — +5 no perfil *dupla: vingança* (espírito na borda, placar e faixa avisam, anda
+  com as teclas do jogador, arremessa e recarrega, 0 erros no console).
+
+---
+
+# Relatório de testes — versão 0.3.0 integrada à `main` (02/12/2026)
+
+Integração com as novas arenas (Ilha da Lagoa, Platôs Esmeralda, Templo Violeta, Arena do Torneio),
+os novos lutadores em alta definição e a arena em pé:
+
+- **Automatizados (Vitest): 103/103**, incluindo o pavio mais curto na morte súbita e o índice de
+  empates por tempo abaixo de 35% nas quatro arenas novas.
+- **Navegador: 90/90** (todos os perfis da `main`, inclusive Android estreito e tablet, mais o perfil
+  *retenção* e *movimento reduzido*), 0 erros no console. O zoom da câmera lenta passou a ser medido em
+  relação ao enquadramento da partida (ex.: 3,6 → 7,7).
+
+Desafio do dia, compartilhar resultado, modo atração e câmera lenta final (antes da integração):
+
+- **Automatizados (Vitest): 78/78** — os 72 anteriores + desafio do dia (data → chave, mesma data =
+  mesmo desafio, variedade em 30 dias, mesma semente reproduz a partida, registro de tentativas) e
+  texto de compartilhamento (vitória no desafio, derrota com ✔ para quem ficou de pé).
+- **Navegador: 53/53** — os 42 anteriores + perfil *retenção 1280×720* (modo atração anima na tela
+  inicial e para na partida, desafio com 3 bots e faixa do dia, zoom > 1,2× na última queda, resultado
+  com a tentativa, compartilhar copia texto com `?desafio=`, revanche repete o desafio, situação na
+  tela inicial, 0 erros) e *movimento reduzido* (modo atração parado).
+
+---
+
+# Relatório de testes — versão 0.2.0 (02/12/2026)
+
+Itens, morte súbita, autoria das eliminações e sequência de vitórias (detalhes e métricas em
+`docs/INSPECAO-JOGABILIDADE.md`).
+
+- **Automatizados (Vitest): 72/72** — os 57 anteriores + itens (revelar, queimar, coletar, limites,
+  atributos na esfera, mesma semente = mesmos itens), morte súbita (espiral, anúncio, fechamento,
+  meio passo, rodadas curtas sem morte súbita), autoria do raio, sequência/recorde e índice de
+  empates por tempo abaixo de 35% em rodadas só com bots.
+- **Navegador: 42/42** com `dist/` em `/arena-de-centelhas/` (notebook, dupla, iPhone 13 e Pixel 7
+  emulados), 0 erros no console. A verificação "resultado lista as casas atingidas" passou a contar o
+  marcador ✖ (o texto agora diz quem derrubou).
+- Capturas manuais (Chromium): itens no chão, aviso vermelho e muros caindo na morte súbita, placar com
+  atributos, resultado com autoria.
+
+---
+
 # Relatório de testes — versão 0.1.0 (02/12/2026)
 
 Legenda do tipo: **A** = teste automatizado (Node/Vitest) · **N** = navegador real

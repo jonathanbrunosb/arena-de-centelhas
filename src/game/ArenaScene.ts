@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import type { BlastAxis } from '../core/blast';
 import { idx, tileAt } from '../core/grid';
-import { isMoving, settleAfterEnd, type Fighter, type MatchEvent } from '../core/match';
+import { closingTimes, isMoving, settleAfterEnd, type Fighter, type ItemKind, type MatchEvent } from '../core/match';
 import { SLOT_STYLES, type SlotStyle } from '../content/characters';
 import type { Session } from '../app/session';
 import { ARENA_FRAME, BOMB_KEY, FIGHTER_WORLD, FX, FX_KEY, TILE, ZOOM, arenaKey, fighterKey } from './assets';
@@ -19,6 +19,41 @@ interface FighterView {
 }
 
 interface BombView { orb: Phaser.GameObjects.Image; shadow: Phaser.GameObjects.Image; phase: number }
+
+/** Cor de cada item: a mesma usada no placar (alcance, esfera, velocidade). */
+export const ITEM_COLORS: Readonly<Record<ItemKind, number>> = { range: 0xff8a3d, bomb: 0x3fd8ff, speed: 0xa6ff4d };
+
+/** Ícone do item desenhado com primitivas (cabe numa casa de 16 px, nítido no pixel art). */
+function drawItem (g: Phaser.GameObjects.Graphics, kind: ItemKind): void
+{
+    const c = ITEM_COLORS[kind];
+    g.clear();
+    g.fillStyle(0x14101e, 0.9);
+    g.fillRoundedRect(-6, -6, 12, 12, 3);
+    g.lineStyle(1, c, 1);
+    g.strokeRoundedRect(-6, -6, 12, 12, 3);
+    g.fillStyle(c, 1);
+    if (kind === 'range')
+    {
+        // Cruz: o raio cresce nas quatro direções.
+        g.fillRect(-1, -4, 2, 8);
+        g.fillRect(-4, -1, 8, 2);
+    }
+    else if (kind === 'bomb')
+    {
+        g.fillCircle(0, 1, 3);
+        g.fillStyle(0xffffff, 0.9);
+        g.fillRect(-1, -1, 1, 1);
+        g.fillStyle(c, 1);
+        g.fillRect(1, -4, 1, 2);
+    }
+    else
+    {
+        // Dupla seta: mais velocidade.
+        g.fillTriangle(-4, -3, -1, 0, -4, 3);
+        g.fillTriangle(0, -3, 3, 0, 0, 3);
+    }
+}
 
 export function drawSymbol (g: Phaser.GameObjects.Graphics, style: SlotStyle, size: number): void
 {
@@ -66,7 +101,16 @@ export class ArenaScene extends Phaser.Scene
     private bombs = new Map<number, BombView>();
     private flames = new Map<number, Phaser.GameObjects.Image>();
     private views: FighterView[] = [];
+    private items = new Map<number, Phaser.GameObjects.Graphics>();
+    private warn!: Phaser.GameObjects.Graphics;
     private clock = 0;
+    /** Câmera lenta da última queda: fração da velocidade visual (1 = normal). */
+    private slow = 1;
+    private lastHit: { x: number; y: number } | null = null;
+    /** Espíritos da vingança (dupla), por id do lutador. */
+    private ghosts = new Map<number, { sprite: Phaser.GameObjects.Sprite; ring: Phaser.GameObjects.Graphics; badge: Phaser.GameObjects.Graphics; px: number; py: number }>();
+    /** Esferas arremessadas que ainda estão no ar: id → origem do arco. */
+    private throws = new Map<number, { x: number; y: number }>();
 
     constructor ()
     {
@@ -82,7 +126,12 @@ export class ArenaScene extends Phaser.Scene
         this.blocks = new Map();
         this.bombs = new Map();
         this.flames = new Map();
+        this.items = new Map();
         this.views = [];
+        this.slow = 1;
+        this.lastHit = null;
+        this.ghosts = new Map();
+        this.throws = new Map();
     }
 
     create (): void
@@ -152,6 +201,9 @@ export class ArenaScene extends Phaser.Scene
             this.views.push({ sprite, shadow, badge, gone: false });
         }
 
+        this.warn = this.add.graphics().setDepth(depthFor(g.rows, 0));
+        // A câmera lenta da rodada anterior não pode vazar para esta (o zoom vem de fitCamera).
+        this.tweens.timeScale = 1;
         this.syncAll();
         this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.session.onEvents = null; });
     }
@@ -217,7 +269,7 @@ export class ArenaScene extends Phaser.Scene
                 this.acc -= step;
             }
         }
-        if (session.state.over) settleAfterEnd(session.state, dt);
+        if (session.state.over) settleAfterEnd(session.state, dt * this.slow);
         this.syncAll();
     }
 
@@ -230,9 +282,23 @@ export class ArenaScene extends Phaser.Scene
             switch (e.type)
             {
                 case 'block-destroyed': this.breakBlock(e.x, e.y); break;
-                case 'eliminated': this.eliminate(e.fighterId, e.x, e.y); break;
+                case 'eliminated':
+                    this.eliminate(e.fighterId, e.x, e.y);
+                    this.lastHit = { x: e.x, y: e.y };
+                    break;
+                case 'match-over':
+                    if (this.lastHit && !(e.result.kind === 'draw' && e.result.reason === 'timeout')) this.climax(this.lastHit);
+                    break;
                 case 'explosion':
                     if (!REDUCED_MOTION) this.cameras.main.shake(120, 0.006);
+                    break;
+                case 'item-picked': this.burst(e.x, e.y, ITEM_COLORS[e.kind], 'up'); break;
+                case 'item-burned': this.burst(e.x, e.y, 0x8a7a99, 'out'); break;
+                case 'cell-closed': this.closeCell(e.x, e.y); break;
+                case 'ghost-joined': this.addGhost(e.fighterId); break;
+                case 'revenge-throw': this.throws.set(e.bombId, { x: e.fromX, y: e.fromY }); break;
+                case 'sudden-death':
+                    if (!REDUCED_MOTION) this.cameras.main.flash(250, 255, 60, 60);
                     break;
                 default: break;
             }
@@ -257,6 +323,158 @@ export class ArenaScene extends Phaser.Scene
             const a = (Math.PI * 2 * i) / 6;
             this.tweens.add({ targets: d, x: b.x + Math.cos(a) * 10, y: b.y + Math.sin(a) * 8 - 4, alpha: 0, duration: 380, onComplete: () => d.destroy() });
         }
+    }
+
+    /**
+     * Fim da rodada por eliminação: câmera lenta, clarão e zoom na casa da
+     * última queda. O resultado aparece depois (App espera ~1,7 s).
+     */
+    private climax (c: { x: number; y: number }): void
+    {
+        if (REDUCED_MOTION) return;
+        const cam = this.cameras.main;
+        const cx = c.x * TILE + TILE / 2;
+        const cy = c.y * TILE + TILE / 2;
+        this.slow = 0.3;
+        this.tweens.timeScale = 0.3;
+        cam.flash(160, 255, 255, 255);
+        cam.zoomTo(cam.zoom * 2.2, 650, 'Sine.easeOut');
+        cam.pan(cx, cy, 650, 'Sine.easeOut');
+        // Anel de impacto que se expande devagar.
+        const ring = this.add.circle(cx, cy, 4).setStrokeStyle(1, 0xffffff, 1).setDepth(depthFor(c.y, 9));
+        this.tweens.add({ targets: ring, scale: 4, alpha: 0, duration: 420, onComplete: () => ring.destroy() });
+    }
+
+    /** Vingança: o eliminado reaparece translúcido na moldura, com o símbolo da sua cor. */
+    private addGhost (id: number): void
+    {
+        const f = this.session.state.fighters[id];
+        const style = SLOT_STYLES[f.slot];
+        const sprite = this.add.sprite(0, 0, fighterKey(f.characterId), 0).setOrigin(0.5, 1).setScale(1 / ZOOM)
+            .setAlpha(0).setTint(0xbfe6ff).setDepth(depthFor(this.session.state.grid.rows, 1));
+        const ring = this.add.graphics().setDepth(depthFor(this.session.state.grid.rows, 0));
+        const badge = this.add.graphics().setDepth(depthFor(this.session.state.grid.rows, 2));
+        drawSymbol(badge, style, 5);
+        const g = this.session.state.ghosts.get(id);
+        const c = g ? this.session.state.track[g.k] : { x: f.x, y: f.y };
+        const px = c.x * TILE + TILE / 2;
+        const py = c.y * TILE + TILE / 2;
+        this.ghosts.set(id, { sprite, ring, badge, px, py });
+        this.tweens.add({ targets: sprite, alpha: 0.85, duration: REDUCED_MOTION ? 0 : 500, delay: REDUCED_MOTION ? 0 : 500 });
+    }
+
+    private syncGhosts (): void
+    {
+        const s = this.session.state;
+        for (const [id, v] of this.ghosts)
+        {
+            const g = s.ghosts.get(id);
+            if (!g) continue;
+            const c = s.track[g.k];
+            const tx = c.x * TILE + TILE / 2;
+            const ty = c.y * TILE + TILE / 2;
+            // Desliza até a casa da borda (o estado anda casa a casa).
+            const a = REDUCED_MOTION ? 1 : 0.35;
+            v.px += (tx - v.px) * a;
+            v.py += (ty - v.py) * a;
+            const bob = REDUCED_MOTION ? 0 : Math.sin(this.clock / 260 + id) * 1.5;
+            const feet = v.py + 6 + bob;
+            v.sprite.setPosition(v.px, feet);
+            // Na borda de cima o símbolo iria para fora da tela: fica abaixo dos pés.
+            v.badge.setPosition(v.px, c.y === 0 ? feet + 5 : feet - FIGHTER_WORLD - 2);
+            const ready = g.cooldownMs <= 0 && !s.over;
+            const fv = { x: Math.sign(c.x === 0 ? 1 : c.x === s.grid.cols - 1 ? -1 : 0), y: Math.sign(c.y === 0 ? 1 : c.y === s.grid.rows - 1 ? -1 : 0) };
+            v.ring.clear();
+            if (ready)
+            {
+                // Vez pronta: seta pulsando para dentro da arena.
+                const pulse = REDUCED_MOTION ? 1 : 0.6 + 0.4 * Math.sin(this.clock / 120);
+                const color = SLOT_STYLES[s.fighters[id].slot].colorNum;
+                v.ring.lineStyle(1.5, color, pulse);
+                v.ring.strokeCircle(v.px, v.py, 7);
+                const ax = v.px + fv.x * 10;
+                const ay = v.py + fv.y * 10;
+                v.ring.fillStyle(color, pulse);
+                v.ring.fillTriangle(ax + fv.x * 3, ay + fv.y * 3, ax - fv.y * 3, ay + fv.x * 3, ax + fv.y * 3, ay - fv.x * 3);
+            }
+            else if (!s.over)
+            {
+                // Recarregando: arco que se completa até a próxima vez.
+                const frac = 1 - Math.max(0, g.cooldownMs) / s.rules.revengeCooldownMs;
+                v.ring.lineStyle(1, 0xffffff, 0.45);
+                v.ring.beginPath();
+                v.ring.arc(v.px, v.py, 7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.02, frac));
+                v.ring.strokePath();
+            }
+        }
+    }
+
+    /** Esfera de vingança voando da borda até onde cai, em arco. */
+    private arc (orb: Phaser.GameObjects.Image, shadow: Phaser.GameObjects.Image, x0: number, y0: number, x1: number, y1: number): void
+    {
+        const depth = orb.depth;
+        orb.setPosition(x0, y0).setDepth(depthFor(this.session.state.grid.rows, 3));
+        shadow.setAlpha(0);
+        const t = { p: 0 };
+        this.tweens.add({
+            targets: t,
+            p: 1,
+            duration: 280,
+            ease: 'Sine.easeIn',
+            onUpdate: () =>
+            {
+                const lift = Math.sin(Math.PI * t.p) * 14;
+                orb.setPosition(x0 + (x1 - x0) * t.p, y0 + (y1 - y0) * t.p - lift);
+                shadow.setPosition(x0 + (x1 - x0) * t.p, y0 + (y1 - y0) * t.p + 6).setAlpha(t.p);
+            },
+            onComplete: () =>
+            {
+                orb.setPosition(x1, y1).setDepth(depth);
+                shadow.setPosition(x1, y1 + 6).setAlpha(1);
+                if (!REDUCED_MOTION) this.cameras.main.shake(70, 0.003);
+            },
+        });
+    }
+
+    /** Brilho curto: item coletado (sobe) ou queimado (espalha). */
+    private burst (x: number, y: number, color: number, how: 'up' | 'out'): void
+    {
+        const cx = x * TILE + TILE / 2;
+        const cy = y * TILE + TILE / 2;
+        if (REDUCED_MOTION) return;
+        if (how === 'up')
+        {
+            const ring = this.add.circle(cx, cy, 6).setStrokeStyle(1, color, 1).setDepth(depthFor(y, 9));
+            this.tweens.add({ targets: ring, scale: 2, alpha: 0, duration: 320, onComplete: () => ring.destroy() });
+        }
+        for (let i = 0; i < 5; i++)
+        {
+            const d = this.add.rectangle(cx, cy, 2, 2, color).setDepth(depthFor(y, 9));
+            const a = (Math.PI * 2 * i) / 5;
+            const ty = how === 'up' ? cy - 10 - (i % 2) * 3 : cy + Math.sin(a) * 7;
+            this.tweens.add({ targets: d, x: cx + Math.cos(a) * (how === 'up' ? 4 : 8), y: ty, alpha: 0, duration: 360, onComplete: () => d.destroy() });
+        }
+    }
+
+    /** Morte súbita: a casa vira parede, que cai de cima. */
+    private closeCell (x: number, y: number): void
+    {
+        const g = this.session.state.grid;
+        const k = idx(g, x, y);
+        this.blocks.get(k)?.destroy();
+        this.blocks.delete(k);
+        const tiles = arenaKey(this.session.config.arena);
+        const wall = this.add.image(x * TILE, y * TILE, tiles, ARENA_FRAME.wall).setOrigin(0).setScale(1 / ZOOM).setDepth(depthFor(y, 1));
+        if (REDUCED_MOTION) return;
+        wall.setY(y * TILE - 10).setAlpha(0.2);
+        this.tweens.add({
+            targets: wall,
+            y: y * TILE,
+            alpha: 1,
+            duration: 140,
+            ease: 'Quad.easeIn',
+            onComplete: () => this.cameras.main.shake(60, 0.003),
+        });
     }
 
     private eliminate (id: number, x: number, y: number): void
@@ -300,6 +518,49 @@ export class ArenaScene extends Phaser.Scene
         s.fighters.forEach((f, i) => this.syncFighter(f, this.views[i]));
         this.syncBombs();
         this.syncFlames();
+        this.syncItems();
+        this.syncWarning();
+        this.syncGhosts();
+    }
+
+    private syncItems (): void
+    {
+        const s = this.session.state;
+        for (const [k, it] of s.items)
+        {
+            let g = this.items.get(k);
+            if (!g)
+            {
+                g = this.add.graphics().setDepth(depthFor(it.y, 3));
+                drawItem(g, it.kind);
+                this.items.set(k, g);
+            }
+            const bob = REDUCED_MOTION ? 0 : Math.round(Math.sin((this.clock + k * 53) / 220));
+            g.setPosition(it.x * TILE + TILE / 2, it.y * TILE + TILE / 2 + bob);
+        }
+        for (const [k, g] of this.items)
+        {
+            if (s.items.has(k)) continue;
+            g.destroy();
+            this.items.delete(k);
+        }
+    }
+
+    /** Casas que fecham no próximo segundo e meio piscam em vermelho. */
+    private syncWarning (): void
+    {
+        const s = this.session.state;
+        this.warn.clear();
+        if (!s.suddenDeath || s.over) return;
+        const blink = REDUCED_MOTION || Math.floor(this.clock / 120) % 2 === 0;
+        for (const [k, t] of closingTimes(s, 1500))
+        {
+            const x = k % s.grid.cols;
+            const y = (k - x) / s.grid.cols;
+            const a = 0.2 + 0.5 * (1 - t / 1500);
+            this.warn.fillStyle(0xff3b3b, blink ? a : a * 0.5);
+            this.warn.fillRect(x * TILE, y * TILE, TILE, TILE);
+        }
     }
 
     private syncFighter (f: Fighter, v: FighterView | undefined): void
@@ -340,6 +601,12 @@ export class ArenaScene extends Phaser.Scene
                 const orb = this.add.image(cx, cy, BOMB_KEY, 0).setDepth(depthFor(b.y, 4)).setScale(1 / ZOOM);
                 view = { orb, shadow, phase: 0 };
                 this.bombs.set(b.id, view);
+                const from = this.throws.get(b.id);
+                if (from)
+                {
+                    this.throws.delete(b.id);
+                    if (!REDUCED_MOTION) this.arc(orb, shadow, from.x * TILE + TILE / 2, from.y * TILE + TILE / 2, cx, cy);
+                }
             }
             // Pulsa cada vez mais rápido conforme o pavio acaba.
             const left = Math.max(0, b.fuseMs) / fuse;
