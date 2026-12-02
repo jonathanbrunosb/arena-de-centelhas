@@ -289,17 +289,11 @@ export class ArenaScene extends Phaser.Scene
                 case 'match-over':
                     if (this.lastHit && !(e.result.kind === 'draw' && e.result.reason === 'timeout')) this.climax(this.lastHit);
                     break;
-                case 'explosion':
-                    if (!REDUCED_MOTION) this.cameras.main.shake(120, 0.006);
-                    break;
                 case 'item-picked': this.burst(e.x, e.y, ITEM_COLORS[e.kind], 'up'); break;
                 case 'item-burned': this.burst(e.x, e.y, 0x8a7a99, 'out'); break;
                 case 'cell-closed': this.closeCell(e.x, e.y); break;
                 case 'ghost-joined': this.addGhost(e.fighterId); break;
                 case 'revenge-throw': this.throws.set(e.bombId, { x: e.fromX, y: e.fromY }); break;
-                case 'sudden-death':
-                    if (!REDUCED_MOTION) this.cameras.main.flash(250, 255, 60, 60);
-                    break;
                 default: break;
             }
         }
@@ -326,8 +320,10 @@ export class ArenaScene extends Phaser.Scene
     }
 
     /**
-     * Fim da rodada por eliminação: câmera lenta, clarão e zoom na casa da
-     * última queda. O resultado aparece depois (App espera ~1,7 s).
+     * Fim da rodada por eliminação: câmera lenta e zoom na casa da última queda.
+     * Sem clarão nem tremor: efeitos de tela inteira atrapalham a leitura da arena
+     * (regra do jogo: a câmera só se move no enquadramento e neste zoom final).
+     * O resultado aparece depois (App espera ~1,7 s).
      */
     private climax (c: { x: number; y: number }): void
     {
@@ -337,7 +333,6 @@ export class ArenaScene extends Phaser.Scene
         const cy = c.y * TILE + TILE / 2;
         this.slow = 0.3;
         this.tweens.timeScale = 0.3;
-        cam.flash(160, 255, 255, 255);
         cam.zoomTo(cam.zoom * 2.2, 650, 'Sine.easeOut');
         cam.pan(cx, cy, 650, 'Sine.easeOut');
         // Anel de impacto que se expande devagar.
@@ -431,7 +426,6 @@ export class ArenaScene extends Phaser.Scene
             {
                 orb.setPosition(x1, y1).setDepth(depth);
                 shadow.setPosition(x1, y1 + 6).setAlpha(1);
-                if (!REDUCED_MOTION) this.cameras.main.shake(70, 0.003);
             },
         });
     }
@@ -473,7 +467,6 @@ export class ArenaScene extends Phaser.Scene
             alpha: 1,
             duration: 140,
             ease: 'Quad.easeIn',
-            onComplete: () => this.cameras.main.shake(60, 0.003),
         });
     }
 

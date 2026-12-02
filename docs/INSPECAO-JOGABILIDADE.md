@@ -143,6 +143,15 @@ Atento) e ao 9, e taxa de abandono por degrau (onde a curva está íngreme demai
 
 Desbloqueio de lutadores 5–8 continua no backlog: depende de arte nova.
 
+## 2h. Correção: sem tremor nem clarão de tela (0.7.1)
+
+Retorno de jogador: a "piscada" da tela a cada explosão atrapalhava a jogabilidade. Causa: a câmera
+tremia 120 ms em toda explosão (com várias esferas, a arena ficava sacudindo ~20% do tempo), e havia
+outros efeitos de tela inteira acrescentados nas versões 0.2–0.4 (tremor ao fechar casas e na esfera da
+vingança, clarões vermelho e branco). Todos removidos. Regra adotada: **a câmera só muda no
+enquadramento e no zoom lento final**; o impacto da explosão é comunicado pelas chamas, som e vibração
+do controle. Um teste de navegador garante que nenhum tremor ou clarão volte.
+
 ## 3. Backlog priorizado (o que ainda falta)
 
 Itens 1, 2, 3 e 8 entregues na 0.3.0 (seção 2b) o item 4 na 0.4.0 (seção 2d) o item 7 na 0.5.0 (seção 2e), o item 5 na 0.6.0 (seção 2f) e o item 6 na 0.7.0 (seção 2g); a tabela fica como registro da priorização.

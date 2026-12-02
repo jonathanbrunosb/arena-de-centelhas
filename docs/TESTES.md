@@ -1,3 +1,18 @@
+# Relatório de testes — versão 0.7.1 (02/12/2026)
+
+Remoção do tremor e dos clarões de tela.
+
+- Removidos: tremor da câmera a cada explosão, a cada casa fechada na morte súbita e na queda da
+  esfera da vingança; clarão vermelho no início da morte súbita; clarão branco na última queda. O zoom
+  lento da última queda continua (sem clarão).
+- **Navegador: 123/123** — nova verificação *tela estável*: dupla com 2 bots Afiados, 40 s de partida
+  com explosões e morte súbita, amostras a cada 25 ms; nenhuma com tremor ou clarão ativo (698/698).
+  Rodada contra o código anterior, a mesma verificação **falha** (tremor em 23 de 111 amostras, ~20% do
+  tempo), o que confirma que ela detecta o problema.
+- **Automatizados (Vitest): 124/124** (sem mudança de regra).
+
+---
+
 # Relatório de testes — versão 0.7.0 (02/12/2026)
 
 Escada de dificuldade.
