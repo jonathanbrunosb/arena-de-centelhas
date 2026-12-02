@@ -379,16 +379,21 @@ async function bestOfThree (browser)
     const pipsHud = await page.$$eval('#hud-players .pips', (els) => els.length);
     record(t.profile, 'faixa "Rodada 1 · melhor de 3" e bolinhas no placar', /Rodada 1 · melhor de 3/.test(banner1) && pipsHud === 4, `${banner1} | ${pipsHud}`);
 
-    // Você fica parado: cai, e a rodada continua até um bot levar o ponto.
+    // Você solta a esfera no início e fica parado: cai com ~2 s de jogo, com os 3 bots
+    // ainda de pé (se esperasse um bot derrubá-lo, poderia ser o penúltimo a cair e a
+    // rodada acabaria no mesmo instante, sem resto de partida para acelerar).
+    await page.keyboard.press('Space');
     await page.evaluate(() => window.__arena.setSpeed(8));
     const fell = await waitFor(page, (x) => !x.fighters[0].alive || x.phase === 'over', 60000, 50);
+    const botsLeft = fell.fighters.filter((f) => f.kind === 'bot' && f.alive).length;
     const keepsGoing = fell.phase !== 'over' || (fell.result && fell.result.kind !== 'humans-out');
     const sp = (await snap(page)).speed;
     await waitFor(page, (x) => x.phase === 'over', 90000, 50);
     await page.waitForSelector('#ov-result:not([hidden])');
     await sleep(700);
     const end1 = await snap(page);
-    record(t.profile, 'depois que você cai a rodada vai até o fim (e acelera 3×)', fell.phase !== 'over' && keepsGoing && end1.result.kind !== 'humans-out' && sp >= 8 * 3, `${JSON.stringify(end1.result)} · velocidade ${sp}`);
+    record(t.profile, 'depois que você cai a rodada vai até o fim (e acelera 3×)', fell.phase !== 'over' && botsLeft >= 2 && keepsGoing && end1.result.kind !== 'humans-out' && sp >= 8 * 3,
+        `bots de pé quando você caiu: ${botsLeft} · ${JSON.stringify(end1.result)} · velocidade ${sp}`);
     const h1 = await page.textContent('#result-h');
     const btn1 = await page.textContent('#btn-rematch');
     const line1 = await page.isVisible('#result-series');
