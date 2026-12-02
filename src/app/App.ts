@@ -1173,6 +1173,7 @@ export class App
                     fighters: s?.fighters.map((f) => ({ id: f.id, characterId: f.characterId, kind: f.kind, alive: f.alive, x: f.x, y: f.y, tx: f.tx, ty: f.ty, hitCell: f.hitCell })) ?? [],
                     missingArt: this.game?.registry.get('missing-art') ?? null,
                     cameraZoom: this.game?.scene.getScene('arena')?.cameras?.main?.zoom ?? null,
+                    cameraFx: ((c) => !!c && (c.shakeEffect.isRunning || c.flashEffect.isRunning))(this.game?.scene.getScene('arena')?.cameras?.main),
                     daily: this.daily?.key ?? null,
                     series: this.series ? { bestOf: this.series.bestOf, wins: this.series.wins, played: this.series.played, champion: this.series.champion } : null,
                     speed: this.session?.speed ?? null,

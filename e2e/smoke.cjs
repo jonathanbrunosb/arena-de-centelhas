@@ -320,6 +320,37 @@ async function mobile (browser, name, device)
 }
 
 
+/** Explosões e morte súbita não podem tremer nem piscar a tela (atrapalha a jogabilidade). */
+async function steadyScreen (browser)
+{
+    const t = await open(browser, 'tela estável', { viewport: { width: 1366, height: 768 } });
+    const { page } = t;
+    await page.evaluate(() => localStorage.setItem('arena-centelhas:config', JSON.stringify({ mode: 'local', p1: 'ivo', p2: 'nacre', arena: 'coliseu', bots: 'afiado', botCount: 2, bestOf: 1 })));
+    await page.reload({ waitUntil: 'load' });
+    await page.click('#btn-play');
+    await page.click('#btn-start');
+    await waitFor(page, (x) => x.phase === 'playing');
+    await page.evaluate(() => window.__arena.setSpeed(3));
+    let fx = 0;
+    let samples = 0;
+    let sawBombs = false;
+    let sawSudden = false;
+    const t0 = Date.now();
+    while (Date.now() - t0 < 40000)
+    {
+        const s = await snap(page);
+        if (s.phase === 'over') break;
+        samples++;
+        if (s.cameraFx) fx++;
+        if (s.bombs > 0) sawBombs = true;
+        if (s.timeLeftMs < 28000) sawSudden = true;
+        await sleep(25);
+    }
+    record(t.profile, 'explosões e morte súbita sem tremor nem clarão na tela', sawBombs && fx === 0, `amostras ${samples}, com efeito ${fx}, morte súbita ${sawSudden ? 'sim' : 'não'}`);
+    record(t.profile, 'sem erros no console', t.errors.length === 0, t.errors.join(' | '));
+    await t.ctx.close();
+}
+
 /** Escada de dificuldade: botão na tela inicial, degrau em jogo, derrota mantém o degrau, progresso salvo. */
 async function ladder (browser)
 {
@@ -647,6 +678,7 @@ async function engagement (browser)
         await gamepad(browser);
         await bestOfThree(browser);
         await ladder(browser);
+        await steadyScreen(browser);
         await mobile(browser, 'iPhone 13 (emulado)', devices['iPhone 13']);
         await mobile(browser, 'Pixel 7 (emulado)', devices['Pixel 7']);
         await mobile(browser, 'Android estreito 320 px (emulado)', devices['Galaxy S9+']);
