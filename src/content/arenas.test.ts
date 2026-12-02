@@ -192,17 +192,25 @@ describe('identidade das arenas', () =>
         for (const x of [1, 2, 3, 4, 5, 9, 10, 11, 12, 13]) expect(tileAt(g, x, 5), `${x},5`).not.toBe('wall');
     });
 
-    it('Arena do Torneio: ringue 3 × 3 livre no centro', () =>
+    it('Arena do Torneio: ringue com dois pilares nos lados do centro', () =>
     {
         const g = arenaGrid('coliseu');
-        for (let y = 4; y <= 6; y++)
+        for (const [x, y] of [[6, 5], [8, 5]]) expect(tileAt(g, x, y), `${x},${y}`).toBe('wall');
+        for (const [x, y] of [[6, 4], [7, 4], [8, 4], [7, 5], [6, 6], [7, 6], [8, 6]])
         {
-            for (let x = 6; x <= 8; x++)
-            {
-                expect(tileAt(g, x, y)).toBe('floor');
-                expect(g.glyphs[idx(g, x, y)]).toBe('=');
-            }
+            expect(tileAt(g, x, y)).toBe('floor');
+            expect(g.glyphs[idx(g, x, y)]).toBe('=');
         }
+    });
+
+    it('Platôs Esmeralda: cada início tem um bolsão com volta (dá para contornar a rocha)', () =>
+    {
+        const g = arenaGrid('platos');
+        // Do início 1, sem abrir caixotes, alcança-se a casa do outro lado da rocha (2,2) por dois caminhos.
+        const free = (c: Cell) => tileAt(g, c.x, c.y) === 'floor';
+        const dist = bfs(g, g.spawns[0], free);
+        expect(dist.size).toBeGreaterThanOrEqual(10);
+        for (const [x, y] of [[1, 3], [2, 3], [3, 3], [3, 2]]) expect(dist.has(idx(g, x, y)), `${x},${y}`).toBe(true);
     });
 
     it('cada arena tem um perfil diferente de obstáculos', () =>

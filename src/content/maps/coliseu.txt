@@ -1,12 +1,12 @@
 ; Arena do Torneio — 15 × 11
-; Pátio murado com um ringue central (=) livre de obstáculos: área aberta e
-; perigosa no meio, colunas e caixotes nas bordas.
+; Pátio murado com um ringue central (=) e dois pilares nos lados do centro:
+; dão cobertura contra raios que cruzam o ringue de fora. Colunas e caixotes nas bordas.
 ###############
 #1..+.+.+.+..2#
 #.##..+.+..##.#
 #.+.#.....#.+.#
 #..+..===..+..#
-#+.#..===..#.+#
+#+.#..#=#..#.+#
 #..+..===..+..#
 #.+.#.....#.+.#
 #.##..+.+..##.#

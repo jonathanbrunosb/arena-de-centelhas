@@ -54,7 +54,7 @@ export const ARENAS: readonly ArenaDef[] = [
     {
         id: 'coliseu',
         name: 'Arena do Torneio',
-        blurb: 'Pátio murado com ringue central aberto e colunas nas bordas.',
+        blurb: 'Pátio murado com ringue central e dois pilares de cobertura.',
         backdrop: '#f2c58a',
         sky: 'radial-gradient(ellipse at 50% 50%, #6fbf3f 0, #3f8a2a 60%, #1f4a16 100%)',
         pathColor: '#d9d4d4',

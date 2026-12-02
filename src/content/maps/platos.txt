@@ -1,14 +1,15 @@
 ; Platôs Esmeralda — 15 × 11
 ; Três platôs separados por canais (~) e ligados por seis pontes (=).
-; Atravessar é o momento de risco: a ponte é um corredor de uma casa.
+; Cada início tem um bolsão com volta em torno de uma rocha, para fugir da
+; própria esfera; atravessar a ponte continua sendo o momento de risco.
 ###############
 #1..+~+.+~+..2#
 #.#.+=.#.=+.#.#
-#+.+.~+.+~.+.+#
+#....~+.+~....#
 #.#.#~.#.~#.#.#
 #+.+.=+.+=.+.+#
 #.#.#~.#.~#.#.#
-#+.+.~+.+~.+.+#
+#....~+.+~....#
 #.#.+=.#.=+.#.#
 #3..+~+.+~+..4#
 ###############
