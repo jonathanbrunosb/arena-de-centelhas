@@ -14,7 +14,7 @@ type Phase = 'idle' | 'countdown' | 'playing' | 'paused' | 'over';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 
-const DEFAULT_CONFIG: MatchConfig = { mode: 'solo', p1: 'lume', p2: 'nix', arena: 'jardim', bots: 'atento', botCount: 3 };
+const DEFAULT_CONFIG: MatchConfig = { mode: 'solo', p1: 'ivo', p2: 'nacre', arena: 'jardim', bots: 'atento', botCount: 3 };
 
 const TILE_COLORS: Record<string, string> = { wall: '#5e4a6e', block: '#c46b3a', water: '#1f7fae', floor: '#d9c7a0' };
 
@@ -81,16 +81,12 @@ export class App
     {
         const charCard = (name: string, id: string, label: string, tagline: string) =>
             `<label class="opt"><input type="radio" name="${name}" value="${id}" />` +
-            `<span><i class="sprite" data-char="${id}" aria-hidden="true"></i><b>${label}</b><small>${tagline}</small></span></label>`;
+            `<span><img class="portrait" src="${BASE_URL}assets/fighters/${id}-retrato.png" alt="" loading="lazy" /><b>${label}</b><small>${tagline}</small></span></label>`;
 
         for (const group of ['p1', 'p2'])
         {
             $(`.chars[data-name="${group}"]`).innerHTML = CHARACTERS.map((c) => charCard(group, c.id, c.name, c.tagline)).join('');
         }
-        document.querySelectorAll<HTMLElement>('.sprite[data-char]').forEach((el) =>
-        {
-            el.style.backgroundImage = `url("${BASE_URL}assets/fighters/${el.dataset.char}.png")`;
-        });
 
         $('.arenas').innerHTML = ARENAS.map((a) =>
             `<label class="opt"><input type="radio" name="arena" value="${a.id}" />` +
@@ -362,7 +358,7 @@ export class App
         game.resume();
         requestAnimationFrame(() => game.scale.refresh());
 
-        this.banner('Prepare-se!', this.touch ? 'Direcional move · ● solta a esfera' : 'Solte a esfera e fuja do raio');
+        this.banner('Prepare-se!', this.touch ? 'Direcional move · botão da esfera solta' : 'Solte a esfera e fuja do raio');
         this.later(1100, () =>
         {
             if (this.session !== session || this.phase !== 'countdown') return;
@@ -599,7 +595,7 @@ export class App
     private renderHint (): void
     {
         let hint: string;
-        if (document.documentElement.classList.contains('coarse-only')) hint = 'Segure o direcional e toque ● para soltar a esfera. Fuja do raio!';
+        if (document.documentElement.classList.contains('coarse-only')) hint = 'Segure o direcional e toque no botão da esfera para soltá-la. Fuja do raio!';
         else if (this.config.mode === 'local') hint = 'J1: WASD + Espaço · J2: Setas + Enter · Esc pausa · M som';
         else hint = 'WASD ou setas movem · Espaço ou Enter solta a esfera · Esc pausa · M som';
         $('#hint').textContent = hint;

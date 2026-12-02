@@ -5,10 +5,9 @@
 | Recurso | Arquivo(s) | Autoria | Licença |
 |---|---|---|---|
 | Código do jogo | `src/**` | Contribuidores da Arena de Centelhas | MIT (`LICENSE`) |
-| Lutadores Lume, Tório, Nix e Jandaia | `public/assets/fighters/*.png` | Originais deste projeto, gerados por `scripts/build-art.mjs` a partir de `art/fighters.mjs`. Seguem arquétipos gerais de jogos de luta (artista marcial, guerreiro de armadura, brutamontes, alienígena com cauda) sem reproduzir personagens de terceiros | MIT |
+| Lutadores Ivo, Nacre, Vesper e Momo e a esfera | `public/assets/fighters/*.png`, `public/assets/bomb.png`, ícones; fontes em `art/source/` | Ilustrações fornecidas pelo autor do projeto; recorte e sprites gerados por `scripts/import_art.py` | MIT (mesma licença do repositório; o autor pode definir outra e registrar aqui) |
 | Tilesets Jardim Orbital, Terraço Celeste, Pátio das Lanternas e Arquipélago das Marés | `public/assets/arenas/*.png` | Originais deste projeto (`art/tiles.mjs`) | MIT |
 | Esfera, raio, sombra, marca de atingido | `public/assets/fx.png` | Originais deste projeto (`art/tiles.mjs`) | MIT |
-| Ícones | `public/favicon.png`, `public/apple-touch-icon.png` | Originais deste projeto | MIT |
 | Efeitos sonoros | nenhum arquivo: sintetizados em tempo real (`src/app/audio.ts`) | Originais deste projeto | MIT |
 | Mapas | `src/content/maps/*.txt` | Originais deste projeto. A disposição de Jardim Orbital e Terraço Celeste foi adaptada de estudos de layout do autor; nenhum elemento visual desses estudos é distribuído | MIT |
 | Phaser 4.2.1 | incluído no JavaScript publicado | Richard Davey, Phaser Studio Inc. | MIT — aviso em `public/THIRD_PARTY_NOTICES.txt` |

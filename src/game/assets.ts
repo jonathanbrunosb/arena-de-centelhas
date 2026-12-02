@@ -3,8 +3,17 @@ import { ARENAS } from '../content/arenas';
 import { CHARACTERS } from '../content/characters';
 
 export const TILE = 16;
-export const FIGHTER_W = 16;
-export const FIGHTER_H = 20;
+/**
+ * A arena é desenhada com zoom 4: os cenários continuam em pixel art de 16 px por
+ * casa e os lutadores/esfera usam texturas de alta definição exibidas em escala 1/4
+ * (cada texel vira um pixel da tela interna).
+ */
+export const ZOOM = 4;
+/** Quadro do lutador na textura (px) e tamanho exibido no mundo (unidades de casa). */
+export const FIGHTER_FRAME = 88;
+export const FIGHTER_WORLD = FIGHTER_FRAME / ZOOM;
+export const BOMB_FRAME = 64;
+export const BOMB_KEY = 'bomb';
 
 /** Base pública calculada pelo Vite (ex.: "/nome-do-repo/"); vale também para o Phaser. */
 export const BASE_URL = import.meta.env.BASE_URL;
@@ -21,7 +30,8 @@ interface SheetSpec { key: string; url: string; w: number; h: number; frames: nu
 export function sheetSpecs (): SheetSpec[]
 {
     return [
-        ...CHARACTERS.map((c) => ({ key: fighterKey(c.id), url: `fighters/${c.id}.png`, w: FIGHTER_W, h: FIGHTER_H, frames: 10, color: c.color })),
+        ...CHARACTERS.map((c) => ({ key: fighterKey(c.id), url: `fighters/${c.id}.png`, w: FIGHTER_FRAME, h: FIGHTER_FRAME, frames: 10, color: c.color })),
+        { key: BOMB_KEY, url: 'bomb.png', w: BOMB_FRAME, h: BOMB_FRAME, frames: 2, color: '#ff8a1f' },
         ...ARENAS.map((a) => ({ key: arenaKey(a.id), url: `arenas/${a.id}.png`, w: TILE, h: TILE, frames: 7, color: a.backdrop })),
         { key: FX_KEY, url: 'fx.png', w: TILE, h: TILE, frames: 8, color: '#ffd23f' },
     ];

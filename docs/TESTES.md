@@ -6,6 +6,9 @@ automatizado (Chromium headless via Playwright) · **E** = celular **emulado** n
 
 ## Automatizados (Vitest) — 57/57 aprovados
 
+Versão com os lutadores Ivo, Nacre, Vesper e Momo e a nova esfera: arena em zoom 4, sprites em
+alta definição; todas as baterias abaixo foram repetidas sem falhas e sem arte ausente.
+
 `npm test`: bloqueio por parede · primeiro bloco destrutível · bloco atingido por dois raios ·
 reação em cadeia que volta à origem (cada esfera detona uma vez) · dano simultâneo e empate
 sem sobreviventes · sobrevivente vence quando dois caem juntos · empate por tempo · fim no solo

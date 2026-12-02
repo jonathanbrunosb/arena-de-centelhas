@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { RULES } from '../core/rules';
-import { TILE } from './assets';
+import { TILE, ZOOM } from './assets';
 import { ArenaScene } from './ArenaScene';
 import { BootScene } from './BootScene';
 
@@ -10,8 +10,8 @@ export function createGame (parent: HTMLElement): Phaser.Game
     return new Phaser.Game({
         type: Phaser.AUTO,
         parent,
-        width: RULES.cols * TILE,
-        height: RULES.rows * TILE,
+        width: RULES.cols * TILE * ZOOM,
+        height: RULES.rows * TILE * ZOOM,
         backgroundColor: '#140d24',
         pixelArt: true,
         roundPixels: true,

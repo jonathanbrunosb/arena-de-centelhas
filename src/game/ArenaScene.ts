@@ -4,7 +4,7 @@ import { idx, tileAt } from '../core/grid';
 import { isMoving, settleAfterEnd, type Fighter, type MatchEvent } from '../core/match';
 import { SLOT_STYLES, type SlotStyle } from '../content/characters';
 import type { Session } from '../app/session';
-import { ARENA_FRAME, FIGHTER_H, FX, FX_KEY, TILE, arenaKey, fighterKey } from './assets';
+import { ARENA_FRAME, BOMB_KEY, FIGHTER_WORLD, FX, FX_KEY, TILE, ZOOM, arenaKey, fighterKey } from './assets';
 
 const REDUCED_MOTION = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -90,6 +90,8 @@ export class ArenaScene extends Phaser.Scene
         const s = this.session.state;
         const g = s.grid;
         const tiles = arenaKey(this.session.config.arena);
+        // Mundo em unidades de 16 px por casa; a câmera amplia 4× (lutadores em alta definição).
+        this.cameras.main.setZoom(ZOOM).centerOn((g.cols * TILE) / 2, (g.rows * TILE) / 2);
 
         for (let y = 0; y < g.rows; y++)
         {
@@ -138,7 +140,7 @@ export class ArenaScene extends Phaser.Scene
         {
             const style = SLOT_STYLES[f.slot];
             const shadow = this.add.image(0, 0, FX_KEY, FX.shadow).setDepth(2);
-            const sprite = this.add.sprite(0, 0, fighterKey(f.characterId), 0).setOrigin(0.5, 1);
+            const sprite = this.add.sprite(0, 0, fighterKey(f.characterId), 0).setOrigin(0.5, 1).setScale(1 / ZOOM);
             const badge = this.add.graphics();
             drawSymbol(badge, style, 5);
             this.views.push({ sprite, shadow, badge, gone: false });
@@ -257,7 +259,7 @@ export class ArenaScene extends Phaser.Scene
         const feet = py + 6;
         v.shadow.setPosition(px, feet).setDepth(depthFor(py / TILE, 2));
         v.sprite.setPosition(px, feet + 1).setDepth(depthFor(py / TILE, 5));
-        v.badge.setPosition(px, feet - FIGHTER_H - 3).setDepth(depthFor(py / TILE, 7));
+        v.badge.setPosition(px, feet - FIGHTER_WORLD - 2).setDepth(depthFor(py / TILE, 7));
 
         const moving = isMoving(f) && this.session.running;
         const step = moving ? 1 + (Math.floor(this.clock / 130) % 2) : 0;
@@ -283,7 +285,7 @@ export class ArenaScene extends Phaser.Scene
             if (!view)
             {
                 const shadow = this.add.image(cx, cy + 6, FX_KEY, FX.shadow).setDepth(depthFor(b.y, 2));
-                const orb = this.add.image(cx, cy, FX_KEY, FX.orbA).setDepth(depthFor(b.y, 4));
+                const orb = this.add.image(cx, cy, BOMB_KEY, 0).setDepth(depthFor(b.y, 4)).setScale(1 / ZOOM);
                 view = { orb, shadow, phase: 0 };
                 this.bombs.set(b.id, view);
             }
@@ -292,8 +294,8 @@ export class ArenaScene extends Phaser.Scene
             const freq = 3 + (1 - left) * 14;
             view.phase += (freq * Math.PI * 2 * Math.min(this.game.loop.delta, 100)) / 1000 * (this.session.running ? 1 : 0);
             const pulse = Math.sin(view.phase);
-            view.orb.setFrame(pulse > 0 || left < 0.15 ? FX.orbB : FX.orbA);
-            view.orb.setScale(REDUCED_MOTION ? 1 : 1 + 0.12 * pulse * (1.4 - left));
+            view.orb.setFrame(pulse > 0 || left < 0.15 ? 1 : 0);
+            view.orb.setScale((REDUCED_MOTION ? 1 : 1 + 0.12 * pulse * (1.4 - left)) / ZOOM);
             if (left < 0.25 && Math.floor(this.clock / 70) % 2 === 0) view.orb.setTint(0xffffff);
             else view.orb.clearTint();
         }

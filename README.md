@@ -65,7 +65,8 @@ npm run dev          # http://localhost:8080
 | `npm run typecheck` | Checagem de tipos (TypeScript) |
 | `npm run build` | Gera o site estático em `dist/` |
 | `npm run preview` | Serve `dist/` localmente |
-| `npm run art` | Regenera os PNGs a partir de `art/*.mjs` |
+| `npm run art` | Regenera tilesets das arenas e efeitos a partir de `art/*.mjs` |
+| `npm run art:import` | Regenera lutadores, esfera e ícones a partir das ilustrações em `art/source/` (Python + Pillow + numpy) |
 | `npm run test:e2e` | Teste no navegador (Playwright/Chromium), com `dist/` servido em subcaminho |
 
 Para testar como no GitHub Pages (subcaminho):
@@ -125,10 +126,11 @@ e2e/           teste no navegador (desktop, notebook, dois jogadores, celular em
 ### Terceira arena e quinto lutador
 
 - **Terceira arena:** os passos acima. Nada na lógica muda.
-- **Quinto lutador:** adicione um item em `CHARACTERS` (`src/content/characters.ts`) e o
-  desenho em `art/fighters.mjs` (ou um PNG próprio no layout de `docs/ARTE.md`), rode
-  `npm run art`. A seleção, o carregamento e os bots já leem o catálogo. A partida continua
-  com 4 participantes; com mais de 4 lutadores, os bots sorteiam entre os não escolhidos.
+- **Quinto lutador:** coloque a ilustração e rode
+  `python3 scripts/import_art.py --raw <id>=ilustracao.png` (remove o fundo e gera sprite e
+  retrato), acrescente o `id` em `FIGHTERS` no script e um item em `CHARACTERS`
+  (`src/content/characters.ts`). A seleção, o carregamento e os bots já leem o catálogo.
+  Com mais de 4 lutadores, os bots sorteiam entre os não escolhidos. Detalhes em `docs/ARTE.md`.
 
 ### Edição visual de mapas (Tiled)
 
@@ -140,9 +142,10 @@ testes continuam iguais e o Phaser pode usar o JSON só para decoração.
 
 ## Roteiro de expansão
 
-- Lutadores: 4 de 8 prontos — Lume (artista marcial de cabelo em brasa), Tório (guerreiro
-  de armadura), Nix (brutamontes risonho de capa) e Jandaia (alienígena de penas com cauda).
-  Faltam 4.
+- Lutadores: 4 de 8 prontos — **Ivo** (capitão de casaco carmim), **Nacre** (esgrimista das
+  marés), **Vesper** (mestre de kung fu) e **Momo** (leãozinho-guardião). Faltam 4.
+- Animação: cada lutador hoje tem uma pose (o passo é um balanço e a esquerda é espelhada).
+  Próximo passo visual: ilustrações de costas e de lado e 2 quadros de caminhada por direção.
 - Arenas: 4 de 12 prontas (Jardim Orbital, Terraço Celeste, Pátio das Lanternas,
   Arquipélago das Marés). Faltam 8.
 - Arte inspirada em franquias só entra com autorização do titular (veja `CREDITS.md`).

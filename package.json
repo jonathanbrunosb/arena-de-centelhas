@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "art": "node scripts/build-art.mjs",
     "check": "npm run typecheck && npm test && npm run build",
-    "test:e2e": "node e2e/smoke.cjs"
+    "test:e2e": "node e2e/smoke.cjs",
+    "art:import": "python3 scripts/import_art.py"
   },
   "devDependencies": {
     "terser": "^5.39.0",

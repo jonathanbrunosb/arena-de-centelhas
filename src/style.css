@@ -103,7 +103,7 @@ a { color: var(--accent); }
 
 #scr-title { display: grid; place-items: center; padding: 16px; }
 .title-card { text-align: center; display: grid; justify-items: center; gap: 14px; }
-.title-orb { width: 88px; height: 88px; image-rendering: pixelated; border-radius: 22px; animation: float 2.4s ease-in-out infinite; }
+.title-orb { width: 88px; height: 88px; border-radius: 22px; animation: float 2.4s ease-in-out infinite; }
 h1 {
     font-size: clamp(2rem, 7vw, 3.6rem);
     font-weight: 900;
@@ -156,14 +156,7 @@ h1 {
 .opt input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 3px; }
 .opt input:disabled + span { opacity: 0.45; cursor: not-allowed; }
 
-.sprite {
-    width: 48px;
-    height: 60px;
-    background-repeat: no-repeat;
-    background-size: 1000% 100%;
-    background-position: 0 0;
-    image-rendering: pixelated;
-}
+.portrait { height: 96px; width: 96px; object-fit: contain; object-position: center bottom; }
 .minimap { width: 120px; height: 88px; image-rendering: pixelated; border-radius: 6px; }
 
 .slot-tag { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: var(--c, #fff); color: #14101e; font-size: 0.9rem; }
@@ -220,7 +213,7 @@ h1 {
 }
 #arena-wrap { grid-area: arena; position: relative; min-width: 0; min-height: 0; }
 #arena-host { position: absolute; inset: 0; outline: none; }
-#arena-host canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+#arena-host canvas { display: block; }
 
 #hint { margin: 0; padding: 4px 10px 6px; text-align: center; font-size: 0.85rem; color: var(--muted); }
 
@@ -236,17 +229,7 @@ html.touch #stage {
 }
 html.touch #pad { grid-area: pad; justify-self: start; align-self: center; }
 html.touch #bomb-btn { grid-area: bomb; justify-self: end; align-self: center; }
-
-@media (orientation: landscape) {
-    html.touch #stage {
-        grid-template-columns: auto minmax(0, 1fr) auto;
-        grid-template-rows: minmax(0, 1fr);
-        grid-template-areas: 'pad arena bomb';
-        padding: 0 8px 4px;
-    }
-    html.touch #hint { display: none; }
-    html.touch #hud { padding: 4px 8px; }
-}
+#bomb-btn img { width: 74%; height: 74%; object-fit: cover; object-position: left center; pointer-events: none; -webkit-user-drag: none; }
 
 #pad {
     position: relative;
@@ -280,16 +263,15 @@ html.touch #bomb-btn { grid-area: bomb; justify-self: end; align-self: center; }
     width: var(--bomb);
     height: var(--bomb);
     border-radius: 50%;
-    border: 3px solid #e8b4ff;
-    background: radial-gradient(circle at 40% 35%, #ff9de8, #b04de0 55%, #6a22a8);
-    color: #fff;
-    font-size: 2rem;
+    border: 3px solid #ffb347;
+    background: radial-gradient(circle at 45% 40%, #4a2a10, #1f1208 70%);
+    padding: 0;
     place-items: center;
     touch-action: none;
-    box-shadow: 0 6px 0 #3b1666;
+    box-shadow: 0 6px 0 #6b3a10, 0 0 18px #ff8a1f55;
     cursor: pointer;
 }
-#bomb-btn.on { transform: translateY(3px); box-shadow: 0 3px 0 #3b1666; filter: brightness(1.2); }
+#bomb-btn.on { transform: translateY(3px); box-shadow: 0 3px 0 #6b3a10, 0 0 24px #ffb34799; filter: brightness(1.2); }
 
 .banner {
     position: absolute;

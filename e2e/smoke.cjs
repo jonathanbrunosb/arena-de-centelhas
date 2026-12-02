@@ -45,7 +45,7 @@ async function open (browser, profile, ctxOpts, query = '')
 async function checkAssets (t)
 {
     const pngs = [...t.loaded].filter((u) => u.endsWith('.png'));
-    const expected = ['fighters/lume.png', 'fighters/torio.png', 'fighters/nix.png', 'fighters/jandaia.png', 'arenas/patio.png', 'arenas/arquipelago.png', 'fx.png'];
+    const expected = ['fighters/ivo.png', 'fighters/nacre.png', 'fighters/vesper.png', 'fighters/momo.png', 'arenas/jardim.png', 'bomb.png', 'fx.png'];
     const missing = expected.filter((e) => !pngs.some((u) => u.includes(new globalThis.URL(URL).pathname + 'assets/' + e)));
     const s = await snap(t.page);
     record(t.profile, 'imagens carregadas do subcaminho', missing.length === 0 && t.bad.length === 0 && (!s.missingArt || s.missingArt.length === 0), missing.concat(t.bad).join(', '));
@@ -148,8 +148,8 @@ async function localTwo (browser)
     await page.keyboard.press('ArrowRight');
     const p2Visible = await page.isVisible('#grp-p2');
     record(t.profile, 'seta escolhe modo local e mostra Jogador 2', p2Visible);
-    // Jogador 2 escolhe a Jandaia pelo clique.
-    await page.click('#grp-p2 input[value="jandaia"] + span');
+    // Jogador 2 escolhe o Momo pelo clique.
+    await page.click('#grp-p2 input[value="momo"] + span');
     await page.click('#fs-arena input[value="arquipelago"] + span');
     await page.click('#btn-start');
     await waitFor(page, (s) => s.phase === 'playing');
