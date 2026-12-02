@@ -15,7 +15,14 @@ sem conta, sem servidor e sem serviços pagos. Os bots são algoritmos locais.
   **Terraço Celeste** (anéis de muros com portões em cruz — partidas curtas de corredor),
   além de **Pátio das Lanternas** e **Arquipélago das Marés**.
   Esferas atingidas explodem juntas (reação em cadeia).
+- **Itens:** 30% dos blocos quebrados revelam um item — **✦** +1 alcance (até 5), **●** +1 esfera
+  simultânea (até 4) ou **»** mais velocidade (até 6 casas/s). Item já exposto queima se outro raio o atingir.
+  O placar mostra os atributos de cada lutador.
+- **Morte súbita:** nos últimos 30 s a arena se fecha em espiral, de fora para dentro (três anéis).
+  As casas que vão fechar piscam em vermelho; quem estiver nelas cai. O duelo final é no centro.
 - Último de pé vence. Se ninguém sobrar, ou se o tempo acabar com mais de um de pé, é empate.
+- O resultado mostra quem derrubou quem e, no solo, a **sequência de vitórias** e o recorde (guardados
+  só no aparelho; a tela inicial mostra o histórico).
 - No solo, a rodada termina quando você cai, para a revanche ser imediata.
 
 ### Controles
@@ -47,8 +54,9 @@ contra todos; em duelos os inícios ficam em cantos opostos.
 
 ### Regras (valores iniciais, em `src/core/rules.ts`)
 
-Grade 15 × 11 · rodada de 90 s · pavio de 2 s · alcance 2 · 1 esfera ativa por lutador ·
-velocidade 4 casas/s · mesmo tamanho de colisão para todos.
+Grade 15 × 11 · rodada de 90 s · pavio de 2 s · alcance inicial 2 · 1 esfera ativa no início ·
+velocidade inicial 4 casas/s · itens em 30% dos blocos · morte súbita nos últimos 30 s (3 anéis) ·
+mesmo tamanho de colisão e mesmos atributos iniciais para todos.
 
 ## Rodar localmente
 
@@ -146,7 +154,10 @@ testes continuam iguais e o Phaser pode usar o JSON só para decoração.
 - Arenas: 4 de 12 prontas (Jardim Orbital, Terraço Celeste, Pátio das Lanternas,
   Arquipélago das Marés). Faltam 8.
 - Arte inspirada em franquias só entra com autorização do titular (veja `CREDITS.md`).
-- Ideias: itens de alcance/velocidade, placar de melhor de 3, controle por gamepad.
+- Itens e morte súbita: prontos (versão 0.2.0).
+- Próximas oportunidades, priorizadas com dados: `docs/INSPECAO-JOGABILIDADE.md`
+  (desafio diário com semente fixa, compartilhar resultado, modo atração na tela inicial,
+  vingança dos eliminados na dupla, gamepad, melhor de 3).
 
 ## Arte, direitos e referências
 

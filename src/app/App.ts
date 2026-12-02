@@ -1,12 +1,13 @@
 import type Phaser from 'phaser';
 import { DIFFICULTIES, type Difficulty } from '../core/bot';
-import type { MatchEvent, MatchResult } from '../core/match';
+import type { Fighter, HitCause, MatchEvent, MatchResult } from '../core/match';
 import { ARENAS, arenaById, arenaGrid } from '../content/arenas';
 import { CHARACTERS, SLOT_STYLES, characterById } from '../content/characters';
 import { BASE_URL } from '../game/assets';
 import { Sfx } from './audio';
 import { InputHub } from './input';
 import { Session, botRange, type MatchConfig, type Mode } from './session';
+import { EMPTY_STATS, recordRound, streakLine, type Outcome, type Stats } from './stats';
 import { load, save } from './storage';
 
 type Screen = 'title' | 'setup' | 'game';
@@ -40,6 +41,10 @@ export class App
     private session: Session | null = null;
     private config: MatchConfig = load('config', DEFAULT_CONFIG);
     private lastSecond = -1;
+    /** Derrubadas por lutador na rodada atual (para o resultado). */
+    private kills: number[] = [];
+    private lastHits = new Map<number, { cause: HitCause; by: number | null }>();
+    private stats: Stats = load('stats', { ...EMPTY_STATS });
     private timers: number[] = [];
     private readonly speed = Math.min(10, Math.max(1, Number(new URLSearchParams(location.search).get('vel')) || 1));
     private readonly touch: boolean;
@@ -56,6 +61,7 @@ export class App
         this.buildSetup();
         this.bind();
         this.renderMute();
+        this.renderTitleStats();
         this.show('title');
         this.exposeDebug();
     }
@@ -69,7 +75,11 @@ export class App
         $('#scr-title').hidden = screen !== 'title';
         $('#scr-setup').hidden = screen !== 'setup';
         $('#scr-game').hidden = screen !== 'game';
-        if (screen === 'title') $('#btn-play').focus();
+        if (screen === 'title')
+        {
+            this.renderTitleStats();
+            $('#btn-play').focus();
+        }
         if (screen === 'setup')
         {
             const checked = document.querySelector<HTMLInputElement>('#setup-form input[name="mode"]:checked');
@@ -350,6 +360,8 @@ export class App
         session.onEvents = (ev) => this.onEvents(ev);
         this.session = session;
         this.lastSecond = -1;
+        this.kills = session.state.fighters.map(() => 0);
+        this.lastHits.clear();
         this.renderHud();
         this.renderHint();
         $('#arena-wrap').style.background = arenaById(this.config.arena).sky;
@@ -436,8 +448,20 @@ export class App
                 case 'explosion': this.sfx.play('boom'); break;
                 case 'eliminated':
                     this.sfx.play('out');
+                    this.lastHits.set(e.fighterId, { cause: e.cause, by: e.by });
+                    if (e.by !== null && e.by !== e.fighterId) this.kills[e.by] = (this.kills[e.by] ?? 0) + 1;
                     this.renderHud();
                     break;
+                case 'item-picked':
+                    this.sfx.play('pick');
+                    this.renderHud();
+                    break;
+                case 'sudden-death':
+                    this.sfx.play('alarm');
+                    this.banner('Morte súbita!', 'A arena está se fechando: vá para o centro');
+                    this.later(1800, () => { if (this.phase === 'playing') this.banner(null); });
+                    break;
+                case 'cell-closed': this.sfx.play('thud'); break;
                 case 'match-over': this.finish(e.result); break;
                 default: break;
             }
@@ -493,6 +517,7 @@ export class App
             sound = 'lose';
         }
         this.sfx.play(sound);
+        this.renderStreak(result, session);
 
         const order = [...s.fighters].sort((a, b) =>
         {
@@ -503,9 +528,11 @@ export class App
         {
             const st = SLOT_STYLES[f.slot];
             const who = f.kind === 'human' ? characterById(f.characterId).name : 'bot';
+            const k = this.kills[f.id] ?? 0;
+            const ko = k > 0 ? ` · ${k} derrubada${k > 1 ? 's' : ''}` : '';
             const where = f.alive
-                ? (result.kind === 'win' && result.winnerId === f.id ? 'Venceu' : 'De pé')
-                : `✖ Atingido em ${cellName(f.hitCell!.x, f.hitCell!.y)} · ${clock(f.eliminatedAtMs ?? 0)}`;
+                ? (result.kind === 'win' && result.winnerId === f.id ? 'Venceu' : 'De pé') + ko
+                : `✖ ${this.causeText(session, f.id)} em ${cellName(f.hitCell!.x, f.hitCell!.y)} · ${clock(f.eliminatedAtMs ?? 0)}${ko}`;
             return `<li style="--c:${st.color}"><span class="sym" aria-label="${st.label}">${st.glyph}</span><b>${f.name}</b><small>${who}</small><span class="where">${where}</span></li>`;
         }).join('');
 
@@ -516,6 +543,52 @@ export class App
         $('#result-h').focus();
         // Pequena espera antes de focar a revanche: evita que Enter/Espaço segurados disparem o botão.
         this.later(600, () => { if (!$('#ov-result').hidden) $('#btn-rematch').focus(); });
+    }
+
+    /** Quem derrubou quem: dá história à rodada (e à revanche). */
+    private causeText (session: Session, id: number): string
+    {
+        const ev = this.lastHits.get(id);
+        if (!ev) return 'Atingido';
+        if (ev.cause === 'closed') return 'Esmagado pela arena';
+        if (ev.by === null) return 'Atingido';
+        if (ev.by === id) return 'Pela própria esfera';
+        const o = session.state.fighters[ev.by];
+        return `Por ${o.kind === 'human' ? o.name : characterById(o.characterId).name}`;
+    }
+
+    /** Solo: sequência de vitórias e recorde (guardados no aparelho). */
+    private renderStreak (result: MatchResult, session: Session): void
+    {
+        const el = $('#result-streak');
+        el.hidden = true;
+        el.classList.remove('best');
+        if (session.config.mode !== 'solo') return;
+        const me = session.state.fighters.find((f) => f.kind === 'human');
+        let outcome: Outcome = 'draw';
+        if (result.kind === 'win') outcome = result.winnerId === me?.id ? 'win' : 'loss';
+        else if (result.kind === 'humans-out') outcome = 'loss';
+        const rec = recordRound(this.stats, outcome);
+        this.stats = rec.stats;
+        save('stats', this.stats);
+        const line = streakLine(rec, outcome);
+        if (!line) return;
+        el.textContent = line;
+        el.classList.toggle('best', rec.newBest);
+        el.hidden = false;
+        if (rec.newBest) this.sfx.play('record');
+    }
+
+    private renderTitleStats (): void
+    {
+        const el = $('#title-stats');
+        const st = this.stats;
+        el.hidden = st.played === 0;
+        if (st.played === 0) return;
+        const parts = [`${st.wins} vitória${st.wins === 1 ? '' : 's'} em ${st.played} rodada${st.played === 1 ? '' : 's'}`];
+        if (st.best > 0) parts.push(`recorde ${st.best} seguida${st.best === 1 ? '' : 's'}`);
+        if (st.streak > 0) parts.push(`sequência atual ${st.streak}`);
+        el.textContent = parts.join(' · ');
     }
 
     /** Minimapa do resultado: estado final da grade + ✖ na cor de quem caiu. */
@@ -570,10 +643,27 @@ export class App
             const st = SLOT_STYLES[f.slot];
             const who = f.kind === 'human' ? '' : ` <span class="who">bot</span>`;
             const name = f.kind === 'human' ? f.name : characterById(f.characterId).name;
-            return `<li class="chip${f.alive ? '' : ' out'}" style="--c:${st.color}" aria-label="${name}, ${st.label}${f.alive ? '' : ', fora'}">` +
-                `<span class="sym" aria-hidden="true">${st.glyph}</span>${name}${who}</li>`;
+            const pw = f.alive ? this.powerText(f) : null;
+            return `<li class="chip${f.alive ? '' : ' out'}" style="--c:${st.color}" aria-label="${name}, ${st.label}${f.alive ? '' : ', fora'}${pw ? `, ${pw.label}` : ''}">` +
+                `<span class="sym" aria-hidden="true">${st.glyph}</span>${name}${who}${pw ? pw.html : ''}</li>`;
         }).join('');
         this.renderTimer();
+    }
+
+    /** Atributos acima do inicial (só aparecem depois do primeiro item). */
+    private powerText (f: Fighter): { html: string; label: string } | null
+    {
+        const r = this.session!.state.rules;
+        const parts: [string, string, string][] = [];
+        if (f.range > r.range) parts.push(['rng', `✦${f.range}`, `alcance ${f.range}`]);
+        if (f.maxBombs > r.maxBombs) parts.push(['bmb', `●${f.maxBombs}`, `${f.maxBombs} esferas`]);
+        const sp = Math.round((f.speed - r.tilesPerSecond) / r.speedStep);
+        if (sp > 0) parts.push(['spd', `»${sp}`, `velocidade +${sp}`]);
+        if (parts.length === 0) return null;
+        return {
+            html: ` <span class="pw" aria-hidden="true">${parts.map(([c, t]) => `<i class="${c}">${t}</i>`).join('')}</span>`,
+            label: parts.map((p) => p[2]).join(', '),
+        };
     }
 
     private renderTimer (): void
@@ -599,9 +689,10 @@ export class App
     private renderHint (): void
     {
         let hint: string;
-        if (document.documentElement.classList.contains('coarse-only')) hint = 'Segure o direcional e toque ● para soltar a esfera. Fuja do raio!';
-        else if (this.config.mode === 'local') hint = 'J1: WASD + Espaço · J2: Setas + Enter · Esc pausa · M som';
-        else hint = 'WASD ou setas movem · Espaço ou Enter solta a esfera · Esc pausa · M som';
+        const items = 'Itens dos blocos: ✦ alcance · ● +1 esfera · » velocidade';
+        if (document.documentElement.classList.contains('coarse-only')) hint = `Segure o direcional e toque ● para soltar a esfera. ${items}`;
+        else if (this.config.mode === 'local') hint = `J1: WASD + Espaço · J2: Setas + Enter · Esc pausa · ${items}`;
+        else hint = `WASD ou setas movem · Espaço ou Enter solta a esfera · Esc pausa · ${items}`;
         $('#hint').textContent = hint;
     }
 

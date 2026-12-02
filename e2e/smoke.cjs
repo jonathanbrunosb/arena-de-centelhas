@@ -122,7 +122,7 @@ async function desktop (browser)
     const hits = s.fighters.filter((f) => !f.alive).length;
     const markers = await page.$$eval('#result-list li', (els) => els.map((e) => e.textContent));
     record(t.profile, 'rodada solo completa com resultado', !!title, `${title} | ${JSON.stringify(s.result)} | caídos ${hits}`);
-    record(t.profile, 'resultado lista as casas atingidas', markers.filter((m) => m.includes('Atingido')).length === hits, markers.join(' / '));
+    record(t.profile, 'resultado lista as casas atingidas', markers.filter((m) => m.includes('✖')).length === hits, markers.join(' / '));
     await page.screenshot({ path: path.join(OUT, 'notebook-resultado.png') });
     const remFocus = await page.evaluate(() => document.activeElement.id);
     await page.keyboard.press('Enter');

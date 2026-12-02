@@ -23,6 +23,7 @@
                 <h1 id="title-h">Arena de Centelhas</h1>
                 <p class="tagline">Solte a esfera, fuja do raio e seja o último de pé.</p>
                 <button id="btn-play" class="btn primary big" type="button">Jogar</button>
+                <p id="title-stats" class="title-stats" hidden></p>
                 <p class="keys-hint desktop-only">Enter confirma · Tab navega · Esc pausa</p>
                 <p class="credits-link"><a href="https://github.com/jonathanbrunosb/arena-de-centelhas" rel="noopener">Código aberto (MIT)</a></p>
             </div>
@@ -125,6 +126,7 @@
                     <div class="r-head">
                         <h2 id="result-h" tabindex="-1"></h2>
                         <p id="result-sub" class="muted"></p>
+                        <p id="result-streak" class="streak" hidden></p>
                     </div>
                     <figure class="r-map">
                         <canvas id="result-map" width="150" height="110" role="img" aria-label="Mapa com as casas onde cada lutador foi atingido"></canvas>

@@ -210,6 +210,11 @@ h1 {
 .chip .sym { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--c); color: #14101e; font-size: 0.75rem; }
 .chip.out { opacity: 0.45; text-decoration: line-through; }
 .chip .who { font-weight: 500; color: var(--muted); font-size: 0.72rem; }
+.chip .pw { display: inline-flex; gap: 3px; font-size: 0.72rem; font-weight: 700; }
+.chip .pw i { font-style: normal; }
+.chip .pw .rng { color: #ff8a3d; }
+.chip .pw .bmb { color: #3fd8ff; }
+.chip .pw .spd { color: #a6ff4d; }
 
 #stage {
     position: relative;
@@ -340,6 +345,12 @@ html.touch #bomb-btn { grid-area: bomb; justify-self: end; align-self: center; }
 #result-list .where { margin-left: auto; color: var(--muted); font-size: 0.8rem; text-align: right; }
 
 .r-head { display: grid; gap: 4px; }
+.streak { margin: 2px 0 0; font-weight: 700; color: #ffd23f; }
+.streak::before { content: '🔥 '; }
+.streak.best { animation: pop 0.6s ease-out 0.4s both; }
+@keyframes pop { 0% { transform: scale(0.8); opacity: 0; } 60% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); } }
+.title-stats { margin: 0; font-size: 0.85rem; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .streak.best { animation: none; } }
 .r-map { margin: 0; display: grid; justify-items: center; gap: 2px; }
 .r-map canvas { width: 150px; height: 110px; image-rendering: pixelated; border-radius: 6px; border: 2px solid var(--line); }
 .r-map figcaption { font-size: 0.75rem; color: var(--muted); }

@@ -1,0 +1,97 @@
+# Inspeção de jogabilidade e retenção — Arena de Centelhas
+
+Data: 02/12/2026 · Versão inspecionada: 0.1.0 · Versão entregue: 0.2.0
+
+Objetivo: achar o que faz o jogador largar a partida (ou não voltar) e corrigir primeiro o que
+tem maior impacto por esforço. As conclusões vêm de leitura do código inteiro e de **480 rodadas
+simuladas** (4 bots × 4 arenas × 3 níveis × 40 sementes, a mesma simulação antes e depois).
+
+## 1. Diagnóstico da versão 0.1.0
+
+| Achado | Evidência | Efeito no jogador |
+|---|---|---|
+| **A maioria das rodadas termina em empate por tempo** | 55% das rodadas (265/480); 70–83% no Jardim e no Pátio com bots Calmos | Final sem clímax: 90 s de jogo para "Empate!" |
+| **Longos trechos sem acontecer nada** | Maior trecho sem eliminação: 50–60 s em 3 das 4 arenas | Atenção cai no meio da rodada |
+| **Quebrar blocos não dá recompensa** | ~90% dos blocos são destruídos e o jogador continua igual (alcance 2, 1 esfera) | Sem progressão dentro da rodada nem decisão de risco ("vou buscar o item?") |
+| **Nenhum motivo para "só mais uma"** | Nada é guardado além das preferências | Sem meta, sem recorde, sem sequência |
+| **O resultado não conta a história** | Lista só "Atingido em C3 · 0:42" | Revanche sem rival: não se sabe quem derrubou quem |
+| Bots espelhados ficam colados | Nos empates restantes, 2 bots na **mesma casa** fogem pelo mesmo caminho (BFS determinístico) | Rodadas só de bots não se resolvem |
+
+Pontos fortes que foram preservados: simulação pura e determinística (testável e pronta para
+replays/online), controles por toque bem resolvidos, acessibilidade (símbolo + cor, movimento
+reduzido), mapas validados por teste, revanche imediata no solo.
+
+## 2. O que foi implementado (0.2.0)
+
+1. **Itens nos blocos** (`src/core/match.ts`, `rules.ts`): 30% dos blocos revelam ✦ alcance (+1, até 5),
+   ● esfera (+1 simultânea, até 4) ou » velocidade (+0,5 casa/s, até 6). Item exposto queima em outra
+   explosão (o revelado pela própria explosão fica). Sorteio por semente: mesma semente, mesma partida.
+2. **Morte súbita em espiral**: nos últimos 30 s, três anéis se fecham de fora para dentro; aviso de 1,5 s,
+   casas a fechar piscando em vermelho, muro caindo, som e faixa "Morte súbita!". Quem está a meio passo
+   volta para a outra ponta; quem está na casa cai ("Esmagado pela arena").
+3. **Bots** usam os itens (atração por casa com item, atributos próprios), evitam casas que vão fechar e
+   sorteiam entre rotas de fuga empatadas (fim do espelhamento).
+4. **Autoria das eliminações**: o resultado mostra "Por Tório", "Pela própria esfera" e as derrubadas de cada um.
+5. **Sequência de vitórias e recorde** no solo (`src/app/stats.ts`), com aviso de novo recorde e histórico
+   na tela inicial. Empate não quebra a sequência.
+6. Placar com atributos de cada lutador (✦3 ●2 »1) e dica dos itens durante a partida.
+
+### Impacto medido (mesmas 480 rodadas)
+
+| Indicador | 0.1.0 | 0.2.0 | Variação |
+|---|---|---|---|
+| Rodadas com vencedor | 44% | **69%** | +25 p.p. |
+| Empate por tempo | 55% | **26%** | −29 p.p. |
+| Empate sem sobreviventes | 1% | 5% | +4 p.p. (choques finais no centro) |
+| Duração média | 73 s | 67 s | −6 s |
+| Esferas soltas por minuto | ~51 | ~60 | +18% (mais ação) |
+
+Por arena, os empates por tempo caíram mais no Arquipélago (65% → 10%) e no Pátio (74% → 25%).
+**Lacuna aberta:** no Jardim Orbital ainda ~45% das rodadas *só de bots* acabam por tempo (bots
+se esquivam bem no centro aberto). Com humano o efeito é menor, porque o humano força o confronto.
+Um teste de regressão (`src/content/arenas.test.ts`) trava o índice de empates abaixo de 35%.
+
+Verificação: 72 testes automatizados, typecheck, build e 42/42 verificações de navegador
+(notebook, dupla, iPhone 13 e Pixel 7 emulados) sem erros no console.
+
+## 3. Backlog priorizado (o que ainda falta)
+
+Pontuação ICE: Impacto × Confiança ÷ Esforço (1 a 5 cada). Esforço considera a base atual.
+
+| # | Oportunidade | Por que retém | I | C | E | ICE |
+|---|---|---|---|---|---|---|
+| 1 | **Desafio diário com semente fixa** (mesma arena, bots e itens para todos no dia) | Hábito diário + comparação; a simulação já é determinística por semente | 5 | 4 | 2 | 10 |
+| 2 | **Compartilhar resultado** (Web Share/copiar: "Venci o desafio 02/12 em 0:48 🔥3") | Aquisição orgânica, custo zero de servidor | 4 | 4 | 1 | 16 |
+| 3 | **Modo atração**: bots jogando atrás da tela inicial | Prende o olhar nos primeiros 3 s; mostra o jogo antes do clique | 4 | 4 | 2 | 8 |
+| 4 | **Vingança dos eliminados (dupla)**: quem cai joga da borda e arremessa 1 esfera a cada X s | Ninguém fica 60 s olhando; maior dor do multijogador local | 5 | 3 | 3 | 5 |
+| 5 | **Melhor de 3/5** com placar de série | Sessões mais longas, rivalidade | 3 | 4 | 2 | 6 |
+| 6 | **Escada de dificuldade** (vencer Calmos → Atentos → Afiados libera o próximo) e desbloqueio dos lutadores 5–8 | Meta de médio prazo, usa o roteiro de 8 lutadores | 4 | 3 | 3 | 4 |
+| 7 | **Gamepad** (API Gamepad) | PC/TV no sofá — principal contexto do gênero | 3 | 5 | 2 | 7,5 |
+| 8 | **Clímax da última eliminação**: câmera lenta + zoom de 0,6 s | Momento memorável e "clipável" | 3 | 4 | 1 | 12 |
+| 9 | Vibração no celular (explosão perto, eliminação) | Retorno tátil, barato | 2 | 4 | 1 | 8 |
+| 10 | Música sintetizada que acelera na morte súbita | Tensão crescente | 3 | 3 | 2 | 4,5 |
+| 11 | Item raro de **chutar esfera** | Profundidade tática para quem já domina | 3 | 3 | 3 | 3 |
+| 12 | Tutorial de 30 s na primeira rodada (1 bot Calmo + dicas no contexto) | Reduz abandono no 1º minuto | 3 | 3 | 2 | 4,5 |
+| 13 | Online P2P (WebRTC, lockstep determinístico) | Alcance muito maior | 5 | 2 | 5 | 2 |
+
+**Recomendação para o próximo ciclo (≈ 2–3 dias):** itens 2, 8, 1 e 3, nessa ordem. Formam o laço
+completo *ver o jogo → jogar → ter um momento marcante → compartilhar → voltar amanhã*, sem servidor.
+Online (13) só depois de medir retenção: é o item mais caro e o de menor confiança.
+
+## 4. Como medir (hoje não há telemetria)
+
+Indicadores para acompanhar: % de rodadas decisivas, taxa de revanche (cliques em Revanche ÷ resultados),
+rodadas por sessão (meta ≥ 3), retorno D1/D7. Sem servidor, a opção mais leve é um contador agregado
+sem cookies (ex.: GoatCounter ou Plausible) **com aviso de privacidade** (LGPD); até lá, os contadores
+locais de `stats.ts` servem para testes com jogadores reais.
+
+## 5. Riscos e observações
+
+- **Equilíbrio dos itens**: no Pátio (muitos blocos) quem limpa o miolo primeiro pode acumular itens
+  e disparar na frente. Limites (alcance 5, 4 esferas, 6 casas/s) contêm o efeito; ajuste fino em
+  `src/core/rules.ts` (`itemChance`, limites) sem mexer na lógica.
+- **Lutadores se sobrepõem** (não há colisão entre eles). É decisão de projeto do gênero, mas causa os
+  empates "colados" entre bots; mantido.
+- **Aparelho real** (Safari/iOS, Android de entrada) segue pendente, como em `docs/TESTES.md`.
+- **Marca**: o nome do repositório contém uma marca registrada de terceiros. O jogo público usa
+  "Arena de Centelhas" e arte original; evite a marca em páginas, lojas e divulgação.

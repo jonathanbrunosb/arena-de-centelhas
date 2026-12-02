@@ -107,6 +107,29 @@ describe.each(ARENAS.map((a) => [a.id]))('arena %s', (id) =>
     });
 });
 
+describe('morte súbita e itens mantêm as rodadas decisivas', () =>
+{
+    it('rodadas só com bots raramente acabam empatadas por tempo', () =>
+    {
+        // Antes da morte súbita e dos itens, 55% das rodadas acabavam por tempo (ver docs/INSPECAO-JOGABILIDADE.md).
+        let timeouts = 0;
+        let total = 0;
+        let items = 0;
+        for (const a of ARENAS)
+        {
+            for (let seed = 1; seed <= 6; seed++)
+            {
+                const r = createRunner(arenaGrid(a.id), CHARACTERS.map((c) => ({ characterId: c.id, name: c.name, kind: 'bot' as const })), { seed, difficulty: 'atento' });
+                while (!r.state.over) items += r.step(RULES.stepMs, []).filter((e) => e.type === 'item-picked').length;
+                total++;
+                if (r.state.result?.kind === 'draw' && r.state.result.reason === 'timeout') timeouts++;
+            }
+        }
+        expect(items).toBeGreaterThan(0);
+        expect(timeouts / total).toBeLessThan(0.35);
+    });
+});
+
 describe('humano contra 1, 2 ou 3 bots', () =>
 {
     it.each(ARENAS.flatMap((a) => [1, 2, 3].map((n) => [a.id, n] as const)))('%s com %i bot(s) termina com resultado válido', (id, bots) =>

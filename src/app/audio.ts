@@ -3,7 +3,7 @@
  * O contexto só é criado depois de uma interação do jogador (exigência dos
  * navegadores móveis).
  */
-export type SfxName = 'drop' | 'boom' | 'out' | 'win' | 'lose' | 'draw' | 'click' | 'tick' | 'go';
+export type SfxName = 'drop' | 'boom' | 'out' | 'win' | 'lose' | 'draw' | 'click' | 'tick' | 'go' | 'pick' | 'alarm' | 'thud' | 'record';
 
 export class Sfx
 {
@@ -78,6 +78,10 @@ export class Sfx
             case 'lose': [392, 330, 262].forEach((f, i) => this.tone('triangle', f, f * 0.98, 0.16, 0.25, i * 0.14)); break;
             case 'win': [523, 659, 784, 1046].forEach((f, i) => this.tone('triangle', f, f, 0.14, 0.25, i * 0.1)); break;
             case 'boom': this.boom(); break;
+            case 'pick': this.tone('square', 660, 990, 0.06, 0.12); this.tone('square', 990, 1320, 0.08, 0.12, 0.06); break;
+            case 'alarm': [0, 0.28, 0.56].forEach((d) => this.tone('sawtooth', 520, 380, 0.22, 0.1, d)); break;
+            case 'thud': this.tone('sine', 140, 60, 0.12, 0.25); break;
+            case 'record': [523, 659, 784, 1046, 1318].forEach((f, i) => this.tone('square', f, f, 0.1, 0.12, 0.5 + i * 0.08)); break;
         }
     }
 

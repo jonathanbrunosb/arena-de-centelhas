@@ -1,7 +1,6 @@
 import { blastCells, type BombLike } from './blast';
 import { idx, inBounds, isWalkable, tileAt } from './grid';
-import { activeBombs, bombAt, isMoving, occupiedCell, type Fighter, type MatchState } from './match';
-import { msPerTile } from './rules';
+import { activeBombs, bombAt, closingTimes, isMoving, occupiedCell, type Fighter, type MatchState } from './match';
 import { createRng, type Rng } from './rng';
 import { DIRS, DIR_VEC, NO_INPUT, dirBetween, sameCell, type Cell, type FighterInput } from './types';
 
@@ -57,6 +56,11 @@ export interface DangerMap {
 
 interface TimedBomb extends BombLike { fuseMs: number }
 
+/** Com quanta antecedência o bot passa a evitar casas que a morte súbita vai fechar. */
+const CLOSING_HORIZON_MS = 6000;
+
+const msPerTileOf = (f: Fighter) => 1000 / f.speed;
+
 export function dangerMap (s: MatchState, extra: TimedBomb[] = []): DangerMap
 {
     const g = s.grid;
@@ -103,6 +107,12 @@ export function dangerMap (s: MatchState, extra: TimedBomb[] = []): DangerMap
         start[k] = 0;
         end[k] = Math.max(end[k], fl.ms);
     }
+    // Morte súbita: casas que vão virar parede em breve nunca mais são seguras.
+    for (const [k, t] of closingTimes(s, CLOSING_HORIZON_MS))
+    {
+        start[k] = Math.min(start[k], t);
+        end[k] = Infinity;
+    }
     return { start, end };
 }
 
@@ -116,9 +126,9 @@ interface Reach {
     order: number[];
 }
 
-function originOf (f: Fighter, s: MatchState): { cell: Cell; t0: number }
+function originOf (f: Fighter, _s: MatchState): { cell: Cell; t0: number }
 {
-    if (isMoving(f)) return { cell: { x: f.tx, y: f.ty }, t0: (1 - f.progress) * msPerTile(s.rules) };
+    if (isMoving(f)) return { cell: { x: f.tx, y: f.ty }, t0: (1 - f.progress) * msPerTileOf(f) };
     return { cell: { x: f.x, y: f.y }, t0: 0 };
 }
 
@@ -129,7 +139,7 @@ function explore (s: MatchState, f: Fighter, danger: DangerMap, marginMs: number
     const dist = new Int32Array(n).fill(-1);
     const prev = new Int32Array(n).fill(-1);
     const { cell: origin, t0 } = originOf(f, s);
-    const mpt = msPerTile(s.rules);
+    const mpt = msPerTileOf(f);
     const k0 = idx(g, origin.x, origin.y);
     dist[k0] = 0;
     const order = [k0];
@@ -183,6 +193,20 @@ function isSafe (d: DangerMap, k: number): boolean
     return d.start[k] === Infinity;
 }
 
+/**
+ * Casa segura mais próxima. Com `rng`, sorteia entre as empatadas na menor
+ * distância: dois bots na mesma casa deixam de fugir sempre pelo mesmo caminho
+ * (e de terminar a rodada colados, sem conseguir se atingir).
+ */
+function nearestSafe (r: Reach, d: DangerMap, rng?: Rng): number | undefined
+{
+    const first = r.order.find((k) => isSafe(d, k));
+    if (first === undefined || !rng) return first;
+    const best = r.dist[first];
+    const tied = r.order.filter((k) => r.dist[k] === best && isSafe(d, k));
+    return tied[Math.floor(rng() * tied.length)];
+}
+
 // ---------------------------------------------------------------------------
 // Avaliação de posições de ataque
 
@@ -191,10 +215,13 @@ function enemiesOf (s: MatchState, me: Fighter): Fighter[]
     return s.fighters.filter((o) => o.alive && o.id !== me.id);
 }
 
+/** Atração de uma casa com item (comparável a ~2 blocos no raio). */
+const ITEM_VALUE = 2.5;
+
 /** Quanto vale soltar a esfera em `c`: blocos no raio e adversários atingíveis. */
 export function attackValue (s: MatchState, me: Fighter, c: Cell, aggression: number): number
 {
-    const { cells, blocks } = blastCells(s.grid, { id: -1, x: c.x, y: c.y, range: s.rules.range });
+    const { cells, blocks } = blastCells(s.grid, { id: -1, x: c.x, y: c.y, range: me.range });
     let value = blocks.length;
     for (const e of enemiesOf(s, me))
     {
@@ -215,6 +242,7 @@ export function botThink (s: MatchState, brain: BotBrain): void
     if (!me || !me.alive || s.over) return;
 
     const margin = brain.profile.safetyMarginMs;
+    const aggression = brain.profile.aggression;
     const danger = dangerMap(s);
     const reach = explore(s, me, danger, margin);
     const k0 = idx(s.grid, reach.origin.x, reach.origin.y);
@@ -222,7 +250,7 @@ export function botThink (s: MatchState, brain: BotBrain): void
     // 1. Fugir de zona de explosão prevista.
     if (!isSafe(danger, k0))
     {
-        const target = reach.order.find((k) => isSafe(danger, k));
+        const target = nearestSafe(reach, danger, brain.rng);
         if (target !== undefined)
         {
             brain.plan = pathTo(s, reach, target);
@@ -236,9 +264,9 @@ export function botThink (s: MatchState, brain: BotBrain): void
     }
 
     // 2. Soltar a esfera só com rota de fuga garantida.
-    if (activeBombs(s, me.id) < s.rules.maxBombs && attackValue(s, me, reach.origin, brain.profile.aggression) > 0)
+    if (activeBombs(s, me.id) < me.maxBombs && attackValue(s, me, reach.origin, aggression) > 0)
     {
-        const escape = findEscapeAfterBomb(s, me, margin);
+        const escape = findEscapeAfterBomb(s, me, margin, brain.rng);
         if (escape)
         {
             brain.bombAt = { ...reach.origin };
@@ -248,7 +276,7 @@ export function botThink (s: MatchState, brain: BotBrain): void
     }
 
     // 3. Ir para uma posição de ataque segura.
-    const mine = activeBombs(s, me.id) >= s.rules.maxBombs;
+    const mine = activeBombs(s, me.id) >= me.maxBombs;
     let bestK = -1;
     let bestScore = 0;
     for (const k of reach.order)
@@ -256,7 +284,7 @@ export function botThink (s: MatchState, brain: BotBrain): void
         if (!isSafe(danger, k)) continue;
         const x = k % s.grid.cols;
         const c = { x, y: (k - x) / s.grid.cols };
-        const v = mine ? 0 : attackValue(s, me, c, brain.profile.aggression);
+        const v = (mine ? 0 : attackValue(s, me, c, aggression)) + (s.items.has(k) ? ITEM_VALUE : 0);
         if (v <= 0) continue;
         const score = v / (reach.dist[k] + 1.5) + brain.rng() * 0.05;
         if (score > bestScore)
@@ -307,14 +335,14 @@ export function botThink (s: MatchState, brain: BotBrain): void
 }
 
 /** Rota até uma casa segura supondo uma esfera solta agora na casa atual. */
-export function findEscapeAfterBomb (s: MatchState, me: Fighter, marginMs: number): Cell[] | null
+export function findEscapeAfterBomb (s: MatchState, me: Fighter, marginMs: number, rng?: Rng): Cell[] | null
 {
     const { cell, t0 } = originOf(me, s);
     if (bombAt(s, cell.x, cell.y)) return null;
-    const hypothetical: TimedBomb = { id: -1, x: cell.x, y: cell.y, range: s.rules.range, fuseMs: s.rules.fuseMs + t0 };
+    const hypothetical: TimedBomb = { id: -1, x: cell.x, y: cell.y, range: me.range, fuseMs: s.rules.fuseMs + t0 };
     const danger = dangerMap(s, [hypothetical]);
     const reach = explore(s, me, danger, marginMs);
-    const target = reach.order.find((k) => isSafe(danger, k));
+    const target = nearestSafe(reach, danger, rng);
     return target === undefined ? null : pathTo(s, reach, target);
 }
 

@@ -1,7 +1,7 @@
 {
   "name": "arena-de-centelhas",
   "description": "Arena de Centelhas: jogo de arena 2D no navegador (Phaser + Vite + TypeScript).",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "MIT",
   "scripts": {
     "dev": "vite --config vite/config.dev.mjs",

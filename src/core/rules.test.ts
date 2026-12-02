@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { blastCells, resolveDetonations } from './blast';
 import { tileAt } from './grid';
-import { createMatch, stepMatch, type MatchEvent, type MatchState, type ParticipantSpec } from './match';
+import { SUDDEN_GRACE_MS, applyItem, createMatch, spiralOrder, stepMatch, type MatchEvent, type MatchState, type ParticipantSpec } from './match';
 import { addBomb, grid } from './test-helpers';
 import type { FighterInput } from './types';
 
@@ -250,5 +250,140 @@ describe('número de participantes', () =>
         expect(spawnOrder(4)).toEqual([0, 1, 2, 3]);
         const s = createMatch(OPEN, P(2));
         expect(s.fighters.map((f) => key(f))).toEqual([key(OPEN.spawns[0]), key(OPEN.spawns[3])]);
+    });
+});
+
+describe('itens', () =>
+{
+    const BLOCKY = grid(
+        '#########',
+        '#1.+...2#',
+        '#.......#',
+        '#3.....4#',
+        '#########',
+    );
+
+    it('bloco destruído revela item (chance 1) e a mesma explosão não o queima', () =>
+    {
+        const s = createMatch(BLOCKY, P(2), { rules: { itemChance: 1 }, seed: 7 });
+        s.fighters[0].x = s.fighters[0].tx = 1;
+        s.fighters[0].y = s.fighters[0].ty = 3;
+        addBomb(s, { x: 2, y: 1, fuseMs: 0, range: 2 });
+        const events = stepMatch(s, 16, []);
+        expect(events.some((e) => e.type === 'item-dropped' && e.x === 3 && e.y === 1)).toBe(true);
+        expect(s.items.has(3 + 1 * s.grid.cols)).toBe(true);
+    });
+
+    it('item já exposto queima em outra explosão', () =>
+    {
+        const s = createMatch(OPEN, P(2), { rules: { itemChance: 0 } });
+        s.items.set(2 + 2 * s.grid.cols, { x: 2, y: 2, kind: 'range' });
+        addBomb(s, { x: 3, y: 2, fuseMs: 0, range: 2 });
+        const events = stepMatch(s, 16, []);
+        expect(events).toContainEqual({ type: 'item-burned', x: 2, y: 2 });
+        expect(s.items.size).toBe(0);
+    });
+
+    it('coletar itens aumenta alcance, esferas e velocidade até o limite', () =>
+    {
+        const s = createMatch(OPEN, P(2), { rules: { itemChance: 0 } });
+        const f = s.fighters[0];
+        const k = (x: number, y: number) => x + y * s.grid.cols;
+        s.items.set(k(2, 1), { x: 2, y: 1, kind: 'range' });
+        s.items.set(k(3, 1), { x: 3, y: 1, kind: 'bomb' });
+        const events = stepFor(s, 600, [{ dir: 'right', bomb: false }]);
+        const picked = events.filter((e) => e.type === 'item-picked').map((e) => e.type === 'item-picked' && e.kind);
+        expect(picked).toEqual(['range', 'bomb']);
+        expect(f.range).toBe(s.rules.range + 1);
+        expect(f.maxBombs).toBe(s.rules.maxBombs + 1);
+
+        for (let i = 0; i < 20; i++) applyItem(s, f, 'speed');
+        expect(f.speed).toBe(s.rules.maxSpeed);
+    });
+
+    it('com mais esferas e alcance, a esfera solta usa os atributos do lutador', () =>
+    {
+        const s = createMatch(OPEN, P(2), { rules: { itemChance: 0 } });
+        const f = s.fighters[0];
+        f.maxBombs = 2;
+        f.range = 4;
+        stepMatch(s, 16, [{ dir: null, bomb: true }]);
+        stepFor(s, 300, [{ dir: 'down', bomb: false }]);
+        stepMatch(s, 16, [{ dir: null, bomb: true }]);
+        expect(s.bombs).toHaveLength(2);
+        expect(s.bombs.every((b) => b.range === 4)).toBe(true);
+    });
+
+    it('mesma semente sorteia os mesmos itens', () =>
+    {
+        const roll = (seed: number) =>
+        {
+            const g = grid(
+                '#########',
+                '#1+++++2#',
+                '#.......#',
+                '#3.....4#',
+                '#########',
+            );
+            const s = createMatch(g, P(2), { rules: { itemChance: 0.5, range: 1 }, seed });
+            for (let x = 2; x <= 6; x++) addBomb(s, { x, y: 2, fuseMs: 0, range: 1 });
+            return stepMatch(s, 16, []).filter((e) => e.type === 'item-dropped');
+        };
+        expect(roll(42)).toEqual(roll(42));
+    });
+});
+
+describe('morte súbita', () =>
+{
+    const rules = { matchMs: 10_000, suddenDeathMs: 6_000, suddenDeathRings: 1, itemChance: 0 };
+
+    it('a espiral fecha o anel externo de fora para dentro, sem repetir paredes', () =>
+    {
+        const order = spiralOrder(OPEN, 1);
+        expect(order[0]).toEqual({ x: 1, y: 1 });
+        expect(order.some((c) => c.x === 4 && c.y === 1)).toBe(false); // parede
+        expect(new Set(order.map(key)).size).toBe(order.length);
+    });
+
+    it('anuncia, fecha casas e derruba quem fica nelas', () =>
+    {
+        const s = createMatch(OPEN, P(2), { rules });
+        const events = stepFor(s, 10_000, []);
+        expect(events.filter((e) => e.type === 'sudden-death')).toHaveLength(1);
+        const closed = events.filter((e) => e.type === 'cell-closed');
+        expect(closed.length).toBeGreaterThan(0);
+        const out = events.filter((e) => e.type === 'eliminated');
+        expect(out.length).toBeGreaterThan(0);
+        expect(out.every((e) => e.type === 'eliminated' && e.cause === 'closed')).toBe(true);
+        expect(s.over).toBe(true);
+    });
+
+    it('não começa em rodadas mais curtas que a morte súbita', () =>
+    {
+        const s = createMatch(OPEN, P(2), { rules: { matchMs: 1000 } });
+        expect(s.closeOrder).toHaveLength(0);
+    });
+
+    it('quem está a meio passo de uma casa que fecha volta para a outra ponta', () =>
+    {
+        const s = createMatch(OPEN, P(2), { rules });
+        const f = s.fighters[0];
+        // Caminhando de (1,2) para (1,1); (1,1) é a primeira casa a fechar.
+        f.x = 1; f.y = 2; f.tx = 1; f.ty = 1; f.progress = 0.3; f.facing = 'up';
+        s.timeLeftMs = s.rules.suddenDeathMs - SUDDEN_GRACE_MS;
+        s.suddenDeath = true;
+        s.nextCloseMs = 1;
+        const events = stepMatch(s, 16, []);
+        expect(events).toContainEqual({ type: 'cell-closed', x: 1, y: 1 });
+        expect(f.alive).toBe(true);
+        expect({ x: f.x, y: f.y }).toEqual({ x: 1, y: 2 });
+    });
+
+    it('elimina com autoria: o raio credita o dono da esfera', () =>
+    {
+        const s = createMatch(OPEN, P(2), { rules: { itemChance: 0 } });
+        addBomb(s, { x: 1, y: 1, fuseMs: 0, owner: 1 });
+        const events = stepMatch(s, 16, []);
+        expect(events).toContainEqual({ type: 'eliminated', fighterId: 0, x: 1, y: 1, cause: 'blast', by: 1 });
     });
 });

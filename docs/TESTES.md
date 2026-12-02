@@ -1,3 +1,20 @@
+# Relatório de testes — versão 0.2.0 (02/12/2026)
+
+Itens, morte súbita, autoria das eliminações e sequência de vitórias (detalhes e métricas em
+`docs/INSPECAO-JOGABILIDADE.md`).
+
+- **Automatizados (Vitest): 72/72** — os 57 anteriores + itens (revelar, queimar, coletar, limites,
+  atributos na esfera, mesma semente = mesmos itens), morte súbita (espiral, anúncio, fechamento,
+  meio passo, rodadas curtas sem morte súbita), autoria do raio, sequência/recorde e índice de
+  empates por tempo abaixo de 35% em rodadas só com bots.
+- **Navegador: 42/42** com `dist/` em `/arena-de-centelhas/` (notebook, dupla, iPhone 13 e Pixel 7
+  emulados), 0 erros no console. A verificação "resultado lista as casas atingidas" passou a contar o
+  marcador ✖ (o texto agora diz quem derrubou).
+- Capturas manuais (Chromium): itens no chão, aviso vermelho e muros caindo na morte súbita, placar com
+  atributos, resultado com autoria.
+
+---
+
 # Relatório de testes — versão 0.1.0 (02/12/2026)
 
 Legenda do tipo: **A** = teste automatizado (Node/Vitest) · **N** = navegador real

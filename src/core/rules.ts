@@ -27,6 +27,23 @@ export interface Rules {
      * direção perpendicular (ajuda a fazer curvas sem precisar parar).
      */
     cornerAssist: number;
+    /** Chance (0 a 1) de um bloco destruído revelar um item. 0 desliga os itens. */
+    itemChance: number;
+    /** Alcance máximo do raio com itens. */
+    maxRange: number;
+    /** Limite de esferas ativas com itens. */
+    maxBombsCap: number;
+    /** Quanto cada item de velocidade soma, em casas por segundo. */
+    speedStep: number;
+    /** Velocidade máxima com itens. */
+    maxSpeed: number;
+    /**
+     * Morte súbita: nos últimos `suddenDeathMs` da rodada a arena se fecha em
+     * espiral, de fora para dentro. 0 desliga (e só vale se a rodada for mais longa).
+     */
+    suddenDeathMs: number;
+    /** Quantos anéis (de fora para dentro) a morte súbita fecha. */
+    suddenDeathRings: number;
 }
 
 export const RULES: Readonly<Rules> = Object.freeze({
@@ -40,6 +57,13 @@ export const RULES: Readonly<Rules> = Object.freeze({
     tilesPerSecond: 4,
     stepMs: 1000 / 60,
     cornerAssist: 0.25,
+    itemChance: 0.3,
+    maxRange: 5,
+    maxBombsCap: 4,
+    speedStep: 0.5,
+    maxSpeed: 6,
+    suddenDeathMs: 30_000,
+    suddenDeathRings: 3,
 });
 
 export function msPerTile (rules: Rules): number

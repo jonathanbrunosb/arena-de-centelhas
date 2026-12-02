@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import type { BlastAxis } from '../core/blast';
 import { idx, tileAt } from '../core/grid';
-import { isMoving, settleAfterEnd, type Fighter, type MatchEvent } from '../core/match';
+import { closingTimes, isMoving, settleAfterEnd, type Fighter, type ItemKind, type MatchEvent } from '../core/match';
 import { SLOT_STYLES, type SlotStyle } from '../content/characters';
 import type { Session } from '../app/session';
 import { ARENA_FRAME, FIGHTER_H, FX, FX_KEY, TILE, arenaKey, fighterKey } from './assets';
@@ -19,6 +19,41 @@ interface FighterView {
 }
 
 interface BombView { orb: Phaser.GameObjects.Image; shadow: Phaser.GameObjects.Image; phase: number }
+
+/** Cor de cada item: a mesma usada no placar (alcance, esfera, velocidade). */
+export const ITEM_COLORS: Readonly<Record<ItemKind, number>> = { range: 0xff8a3d, bomb: 0x3fd8ff, speed: 0xa6ff4d };
+
+/** Ícone do item desenhado com primitivas (cabe numa casa de 16 px, nítido no pixel art). */
+function drawItem (g: Phaser.GameObjects.Graphics, kind: ItemKind): void
+{
+    const c = ITEM_COLORS[kind];
+    g.clear();
+    g.fillStyle(0x14101e, 0.9);
+    g.fillRoundedRect(-6, -6, 12, 12, 3);
+    g.lineStyle(1, c, 1);
+    g.strokeRoundedRect(-6, -6, 12, 12, 3);
+    g.fillStyle(c, 1);
+    if (kind === 'range')
+    {
+        // Cruz: o raio cresce nas quatro direções.
+        g.fillRect(-1, -4, 2, 8);
+        g.fillRect(-4, -1, 8, 2);
+    }
+    else if (kind === 'bomb')
+    {
+        g.fillCircle(0, 1, 3);
+        g.fillStyle(0xffffff, 0.9);
+        g.fillRect(-1, -1, 1, 1);
+        g.fillStyle(c, 1);
+        g.fillRect(1, -4, 1, 2);
+    }
+    else
+    {
+        // Dupla seta: mais velocidade.
+        g.fillTriangle(-4, -3, -1, 0, -4, 3);
+        g.fillTriangle(0, -3, 3, 0, 0, 3);
+    }
+}
 
 export function drawSymbol (g: Phaser.GameObjects.Graphics, style: SlotStyle, size: number): void
 {
@@ -66,6 +101,8 @@ export class ArenaScene extends Phaser.Scene
     private bombs = new Map<number, BombView>();
     private flames = new Map<number, Phaser.GameObjects.Image>();
     private views: FighterView[] = [];
+    private items = new Map<number, Phaser.GameObjects.Graphics>();
+    private warn!: Phaser.GameObjects.Graphics;
     private clock = 0;
 
     constructor ()
@@ -82,6 +119,7 @@ export class ArenaScene extends Phaser.Scene
         this.blocks = new Map();
         this.bombs = new Map();
         this.flames = new Map();
+        this.items = new Map();
         this.views = [];
     }
 
@@ -144,6 +182,7 @@ export class ArenaScene extends Phaser.Scene
             this.views.push({ sprite, shadow, badge, gone: false });
         }
 
+        this.warn = this.add.graphics().setDepth(depthFor(g.rows, 0));
         this.syncAll();
         this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.session.onEvents = null; });
     }
@@ -181,6 +220,12 @@ export class ArenaScene extends Phaser.Scene
                 case 'explosion':
                     if (!REDUCED_MOTION) this.cameras.main.shake(120, 0.006);
                     break;
+                case 'item-picked': this.burst(e.x, e.y, ITEM_COLORS[e.kind], 'up'); break;
+                case 'item-burned': this.burst(e.x, e.y, 0x8a7a99, 'out'); break;
+                case 'cell-closed': this.closeCell(e.x, e.y); break;
+                case 'sudden-death':
+                    if (!REDUCED_MOTION) this.cameras.main.flash(250, 255, 60, 60);
+                    break;
                 default: break;
             }
         }
@@ -204,6 +249,47 @@ export class ArenaScene extends Phaser.Scene
             const a = (Math.PI * 2 * i) / 6;
             this.tweens.add({ targets: d, x: b.x + Math.cos(a) * 10, y: b.y + Math.sin(a) * 8 - 4, alpha: 0, duration: 380, onComplete: () => d.destroy() });
         }
+    }
+
+    /** Brilho curto: item coletado (sobe) ou queimado (espalha). */
+    private burst (x: number, y: number, color: number, how: 'up' | 'out'): void
+    {
+        const cx = x * TILE + TILE / 2;
+        const cy = y * TILE + TILE / 2;
+        if (REDUCED_MOTION) return;
+        if (how === 'up')
+        {
+            const ring = this.add.circle(cx, cy, 6).setStrokeStyle(1, color, 1).setDepth(depthFor(y, 9));
+            this.tweens.add({ targets: ring, scale: 2, alpha: 0, duration: 320, onComplete: () => ring.destroy() });
+        }
+        for (let i = 0; i < 5; i++)
+        {
+            const d = this.add.rectangle(cx, cy, 2, 2, color).setDepth(depthFor(y, 9));
+            const a = (Math.PI * 2 * i) / 5;
+            const ty = how === 'up' ? cy - 10 - (i % 2) * 3 : cy + Math.sin(a) * 7;
+            this.tweens.add({ targets: d, x: cx + Math.cos(a) * (how === 'up' ? 4 : 8), y: ty, alpha: 0, duration: 360, onComplete: () => d.destroy() });
+        }
+    }
+
+    /** Morte súbita: a casa vira parede, que cai de cima. */
+    private closeCell (x: number, y: number): void
+    {
+        const g = this.session.state.grid;
+        const k = idx(g, x, y);
+        this.blocks.get(k)?.destroy();
+        this.blocks.delete(k);
+        const tiles = arenaKey(this.session.config.arena);
+        const wall = this.add.image(x * TILE, y * TILE, tiles, ARENA_FRAME.wall).setOrigin(0).setDepth(depthFor(y, 1));
+        if (REDUCED_MOTION) return;
+        wall.setY(y * TILE - 10).setAlpha(0.2);
+        this.tweens.add({
+            targets: wall,
+            y: y * TILE,
+            alpha: 1,
+            duration: 140,
+            ease: 'Quad.easeIn',
+            onComplete: () => this.cameras.main.shake(60, 0.003),
+        });
     }
 
     private eliminate (id: number, x: number, y: number): void
@@ -247,6 +333,48 @@ export class ArenaScene extends Phaser.Scene
         s.fighters.forEach((f, i) => this.syncFighter(f, this.views[i]));
         this.syncBombs();
         this.syncFlames();
+        this.syncItems();
+        this.syncWarning();
+    }
+
+    private syncItems (): void
+    {
+        const s = this.session.state;
+        for (const [k, it] of s.items)
+        {
+            let g = this.items.get(k);
+            if (!g)
+            {
+                g = this.add.graphics().setDepth(depthFor(it.y, 3));
+                drawItem(g, it.kind);
+                this.items.set(k, g);
+            }
+            const bob = REDUCED_MOTION ? 0 : Math.round(Math.sin((this.clock + k * 53) / 220));
+            g.setPosition(it.x * TILE + TILE / 2, it.y * TILE + TILE / 2 + bob);
+        }
+        for (const [k, g] of this.items)
+        {
+            if (s.items.has(k)) continue;
+            g.destroy();
+            this.items.delete(k);
+        }
+    }
+
+    /** Casas que fecham no próximo segundo e meio piscam em vermelho. */
+    private syncWarning (): void
+    {
+        const s = this.session.state;
+        this.warn.clear();
+        if (!s.suddenDeath || s.over) return;
+        const blink = REDUCED_MOTION || Math.floor(this.clock / 120) % 2 === 0;
+        for (const [k, t] of closingTimes(s, 1500))
+        {
+            const x = k % s.grid.cols;
+            const y = (k - x) / s.grid.cols;
+            const a = 0.2 + 0.5 * (1 - t / 1500);
+            this.warn.fillStyle(0xff3b3b, blink ? a : a * 0.5);
+            this.warn.fillRect(x * TILE, y * TILE, TILE, TILE);
+        }
     }
 
     private syncFighter (f: Fighter, v: FighterView | undefined): void
