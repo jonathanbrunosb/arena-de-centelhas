@@ -11,9 +11,10 @@ sem conta, sem servidor e sem serviços pagos. Os bots são algoritmos locais.
 - Toque/clique em **Jogar**, monte a partida (quem joga, lutadores, bots e arena) e **Começar**.
 - Solte a esfera, saia do alcance do raio (2 casas em cruz) e derrube os adversários.
 - O raio para em paredes, atravessa água e quebra só o primeiro bloco de cada direção.
-- Arenas: **Jardim Orbital** (pista em anel aberta, pedras em V — partidas de perseguição),
-  **Terraço Celeste** (anéis de muros com portões em cruz — partidas curtas de corredor),
-  além de **Pátio das Lanternas** e **Arquipélago das Marés**.
+- Arenas: **Ilha da Lagoa** (anel de areia em volta de uma lagoa que o raio atravessa),
+  **Platôs Esmeralda** (três platôs ligados por pontes estreitas), **Templo Violeta**
+  (quatro alas em volta de um núcleo fechado) e **Arena do Torneio** (pátio murado com
+  ringue central aberto).
   Esferas atingidas explodem juntas (reação em cadeia).
 - Último de pé vence. Se ninguém sobrar, ou se o tempo acabar com mais de um de pé, é empate.
 - No solo, a rodada termina quando você cai, para a revanche ser imediata.
@@ -65,7 +66,8 @@ npm run dev          # http://localhost:8080
 | `npm run typecheck` | Checagem de tipos (TypeScript) |
 | `npm run build` | Gera o site estático em `dist/` |
 | `npm run preview` | Serve `dist/` localmente |
-| `npm run art` | Regenera tilesets das arenas e efeitos a partir de `art/*.mjs` |
+| `npm run art` | Regenera os efeitos (`fx.png`) a partir de `art/tiles.mjs` |
+| `npm run art:arenas` | Regenera os tilesets das arenas recortando as ilustrações em `referencias/arenas/` (Python + Pillow) |
 | `npm run art:import` | Regenera lutadores, esfera e ícones a partir das ilustrações em `art/source/` (Python + Pillow + numpy) |
 | `npm run test:e2e` | Teste no navegador (Playwright/Chromium), com `dist/` servido em subcaminho |
 
@@ -112,12 +114,13 @@ e2e/           teste no navegador (desktop, notebook, dois jogadores, celular em
    | `+` | bloco destrutível |
    | `.` | piso |
    | `~` | água (bloqueia passagem; o raio atravessa) |
-   | `=` | piso especial: ponte ou caminho, conforme o tileset da arena |
+   | `=` | piso especial: ponte, ringue ou caminho, conforme o tileset da arena |
    | `1` `2` `3` `4` | inícios dos jogadores |
 
 2. Registre a arena em `src/content/arenas.ts` (`id`, `name`, `blurb`, `backdrop`, `sky`, `pathColor`, `map`).
-3. Gere o tileset `public/assets/arenas/<id>.png` (acrescente uma paleta em `art/tiles.mjs`
-   e rode `npm run art`, ou desenhe à mão seguindo `docs/ARTE.md`).
+3. Gere o tileset `public/assets/arenas/<id>.png`: acrescente as caixas de recorte em
+   `CROPS` (`scripts/import_arenas.py`) e rode `npm run art:arenas`, ou desenhe à mão
+   seguindo `docs/ARTE.md`.
 4. Rode `npm test`. Os testes de mapa validam automaticamente: tamanho e moldura, quatro
    inícios em piso, **duas saídas livres por início**, fuga possível depois de soltar a esfera
    no início, conexão de todas as áreas depois de abrir os blocos e rodadas só com bots
@@ -146,8 +149,9 @@ testes continuam iguais e o Phaser pode usar o JSON só para decoração.
   marés), **Vesper** (mestre de kung fu) e **Momo** (leãozinho-guardião). Faltam 4.
 - Animação: frente, costas, lado e 2 passos de caminhada lateral por lutador. Próximo passo
   visual: passos de caminhada de frente e de costas.
-- Arenas: 4 de 12 prontas (Jardim Orbital, Terraço Celeste, Pátio das Lanternas,
-  Arquipélago das Marés). Faltam 8.
+- Arenas: 4 de 12 prontas (Ilha da Lagoa, Platôs Esmeralda, Templo Violeta, Arena do
+  Torneio). Faltam 8. As vistas oblíquas recebidas servem de referência para uma futura
+  câmera inclinada; o jogo hoje usa a vista de cima.
 - Arte inspirada em franquias só entra com autorização do titular (veja `CREDITS.md`).
 - Ideias: itens de alcance/velocidade, placar de melhor de 3, controle por gamepad.
 

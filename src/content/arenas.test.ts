@@ -125,62 +125,63 @@ describe('primeira rodada: um humano e um bot', () =>
 {
     it('termina com resultado válido', () =>
     {
-        const r = createRunner(arenaGrid('patio'), [
-            { characterId: 'lume', name: 'Você', kind: 'human' },
-            { characterId: 'nix', name: 'Bot', kind: 'bot' },
+        const r = createRunner(arenaGrid('ilha'), [
+            { characterId: 'ivo', name: 'Você', kind: 'human' },
+            { characterId: 'nacre', name: 'Bot', kind: 'bot' },
         ], { seed: 3 });
         while (!r.state.over) r.step(RULES.stepMs, []);
         expect(['win', 'draw']).toContain(r.state.result?.kind);
     });
 });
 
-describe('arenas jogam de forma diferente', () =>
+describe('identidade das arenas', () =>
 {
-    it('arquipélago tem água (raio atravessa, passagem não) e pátio não', () =>
+    it('Ilha da Lagoa: lagoa central de água cercada de rochas; o raio cruza a lagoa', () =>
     {
-        const water = (id: string) => arenaGrid(id).tiles.filter((t) => t === 'water').length;
-        expect(water('arquipelago')).toBeGreaterThan(10);
-        expect(water('patio')).toBe(0);
-        const g = arenaGrid('arquipelago');
-        const cells = blastCells(g, { id: 0, x: 4, y: 3, range: 2 }).cells;
-        expect(cells.some((c) => c.x === 6 && c.y === 3)).toBe(true); // cruzou o canal em (5,3)
-    });
-});
-
-describe('identidade dos mapas novos', () =>
-{
-    it('Jardim Orbital: pista em anel totalmente livre ligando os quatro inícios', () =>
-    {
-        const g = arenaGrid('jardim');
-        const ring: Cell[] = [];
-        for (let x = 1; x <= 13; x++) ring.push({ x, y: 1 }, { x, y: 9 });
-        for (let y = 2; y <= 8; y++) ring.push({ x: 1, y }, { x: 13, y });
-        for (const c of ring) expect(tileAt(g, c.x, c.y), `${c.x},${c.y}`).toBe('floor');
-        const dist = bfs(g, g.spawns[0], (c) => tileAt(g, c.x, c.y) === 'floor');
-        for (const s of g.spawns) expect(dist.has(idx(g, s.x, s.y))).toBe(true);
-        expect(tileAt(g, 7, 5)).toBe('wall'); // pedra central
+        const g = arenaGrid('ilha');
+        for (let y = 4; y <= 6; y++) for (let x = 6; x <= 8; x++) expect(tileAt(g, x, y), `${x},${y}`).toBe('water');
+        for (let y = 4; y <= 6; y++) for (const x of [5, 9]) expect(tileAt(g, x, y)).toBe('wall');
+        const cells = blastCells(g, { id: 0, x: 7, y: 3, range: 2 }).cells;
+        expect(cells.some((c) => c.x === 7 && c.y === 5)).toBe(true);
     });
 
-    it('Terraço Celeste: dois anéis de muros com portões em cruz e centro protegido', () =>
+    it('Platôs Esmeralda: três platôs separados por canais e ligados só pelas pontes', () =>
     {
-        const g = arenaGrid('terraco');
-        // Anel externo (colunas 2–12, linhas 2–8) e interno (colunas 4–10, linhas 4–6) com portões no meio.
-        const ringOk = (x0: number, x1: number, y0: number, y1: number) =>
+        const g = arenaGrid('platos');
+        for (const x of [5, 9])
         {
-            for (let x = x0; x <= x1; x++)
+            for (let y = 1; y <= 9; y++) expect(tileAt(g, x, y), `${x},${y}`).toBe([2, 5, 8].includes(y) ? 'floor' : 'water');
+            for (const y of [2, 5, 8]) expect(g.glyphs[idx(g, x, y)]).toBe('=');
+        }
+    });
+
+    it('Templo Violeta: núcleo 3 × 3 fechado no centro', () =>
+    {
+        const g = arenaGrid('templo');
+        for (let y = 4; y <= 6; y++) for (let x = 6; x <= 8; x++) expect(tileAt(g, x, y)).toBe('wall');
+    });
+
+    it('Arena do Torneio: ringue 3 × 3 livre no centro', () =>
+    {
+        const g = arenaGrid('coliseu');
+        for (let y = 4; y <= 6; y++)
+        {
+            for (let x = 6; x <= 8; x++)
             {
-                for (const y of [y0, y1]) expect(tileAt(g, x, y), `${x},${y}`).toBe(x === 7 ? 'floor' : 'wall');
+                expect(tileAt(g, x, y)).toBe('floor');
+                expect(g.glyphs[idx(g, x, y)]).toBe('=');
             }
-            for (let y = y0 + 1; y < y1; y++)
-            {
-                for (const x of [x0, x1]) expect(tileAt(g, x, y), `${x},${y}`).toBe(y === 5 ? 'floor' : 'wall');
-            }
+        }
+    });
+
+    it('cada arena tem um perfil diferente de obstáculos', () =>
+    {
+        const profile = (id: string) =>
+        {
+            const t = arenaGrid(id).tiles;
+            return ['wall', 'block', 'water'].map((k) => t.filter((v) => v === k).length).join('/');
         };
-        ringOk(2, 12, 2, 8);
-        ringOk(4, 10, 4, 6);
-        expect(tileAt(g, 7, 5)).toBe('wall'); // centro
-        // Do lado de fora não se entra no miolo sem abrir vasos.
-        const open = bfs(g, g.spawns[0], (c) => tileAt(g, c.x, c.y) === 'floor');
-        expect(open.has(idx(g, 6, 5))).toBe(false);
+        const ids = ['ilha', 'platos', 'templo', 'coliseu'];
+        expect(new Set(ids.map(profile)).size).toBe(ids.length);
     });
 });

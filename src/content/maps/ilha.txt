@@ -1,0 +1,14 @@
+; Ilha da Lagoa — 15 × 11
+; Anel de areia em volta de uma lagoa (~) cercada de rochas. A água bloqueia a
+; passagem, mas o raio atravessa: dá para atingir quem está do outro lado.
+###############
+#1..+.+.+.+..2#
+#.#.#.#.#.#.#.#
+#.+..+...+..+.#
+#.#.##~~~##.#.#
+#+.+.#~~~#.+.+#
+#.#.##~~~##.#.#
+#.+..+...+..+.#
+#.#.#.#.#.#.#.#
+#3..+.+.+.+..4#
+###############

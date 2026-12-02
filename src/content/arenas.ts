@@ -1,9 +1,9 @@
 import { parseArena, type ArenaGrid } from '../core/grid';
 import { RULES } from '../core/rules';
-import arquipelagoMap from './maps/arquipelago.txt?raw';
-import jardimMap from './maps/jardim.txt?raw';
-import patioMap from './maps/patio.txt?raw';
-import terracoMap from './maps/terraco.txt?raw';
+import coliseuMap from './maps/coliseu.txt?raw';
+import ilhaMap from './maps/ilha.txt?raw';
+import platosMap from './maps/platos.txt?raw';
+import temploMap from './maps/templo.txt?raw';
 
 /**
  * Catálogo de arenas. O `id` é estável e nomeia o tileset em
@@ -25,40 +25,40 @@ export interface ArenaDef {
 
 export const ARENAS: readonly ArenaDef[] = [
     {
-        id: 'jardim',
-        name: 'Jardim Orbital',
-        blurb: 'Pista em anel aberta e pedras em V: perseguição desde o início.',
-        backdrop: '#1b1240',
-        sky: 'radial-gradient(circle at 20% 15%, #ffb34733 0, transparent 30%), radial-gradient(circle at 80% 80%, #6b3fd033 0, transparent 40%), #120c2c',
-        pathColor: '#b8aec4',
-        map: jardimMap,
+        id: 'ilha',
+        name: 'Ilha da Lagoa',
+        blurb: 'Anel de areia em volta de uma lagoa; o raio cruza a água.',
+        backdrop: '#e9c48f',
+        sky: 'radial-gradient(ellipse at 50% 50%, #3fb3e8 0, #1f6fb8 60%, #123f7a 100%)',
+        pathColor: '#e9c48f',
+        map: ilhaMap,
     },
     {
-        id: 'terraco',
-        name: 'Terraço Celeste',
-        blurb: 'Anéis de muros com portões em cruz e centro protegido.',
-        backdrop: '#5aa0e0',
-        sky: 'linear-gradient(180deg, #4f8fe0 0%, #9fd0ff 70%, #e8f4ff 100%)',
-        pathColor: '#efe7f7',
-        map: terracoMap,
+        id: 'platos',
+        name: 'Platôs Esmeralda',
+        blurb: 'Três platôs ligados por pontes estreitas sobre canais.',
+        backdrop: '#3fcfa8',
+        sky: 'radial-gradient(ellipse at 50% 50%, #2f9e4a 0, #1d6b33 65%, #0f3d1f 100%)',
+        pathColor: '#c9c9cf',
+        map: platosMap,
     },
     {
-        id: 'patio',
-        name: 'Pátio das Lanternas',
-        blurb: 'Miolo cheio de jarros e duas rotas laterais livres.',
-        backdrop: '#2a1a14',
-        sky: 'radial-gradient(ellipse at 50% 0%, #5a2a1a 0, transparent 60%), #1e120c',
-        pathColor: '#a8743f',
-        map: patioMap,
+        id: 'templo',
+        name: 'Templo Violeta',
+        blurb: 'Quatro alas em volta de um núcleo fechado, corredores em cruz.',
+        backdrop: '#e3b3dc',
+        sky: 'radial-gradient(ellipse at 50% 40%, #8a3fb8 0, #4a1f6b 60%, #22102f 100%)',
+        pathColor: '#e3b3dc',
+        map: temploMap,
     },
     {
-        id: 'arquipelago',
-        name: 'Arquipélago das Marés',
-        blurb: 'Ilhas e pontes estreitas; o raio cruza a água.',
-        backdrop: '#0b2a3a',
-        sky: 'linear-gradient(180deg, #0f4a63, #0b2a3a)',
-        pathColor: '#a8743f',
-        map: arquipelagoMap,
+        id: 'coliseu',
+        name: 'Arena do Torneio',
+        blurb: 'Pátio murado com ringue central aberto e colunas nas bordas.',
+        backdrop: '#f2c58a',
+        sky: 'radial-gradient(ellipse at 50% 50%, #6fbf3f 0, #3f8a2a 60%, #1f4a16 100%)',
+        pathColor: '#d9d4d4',
+        map: coliseuMap,
     },
 ];
 

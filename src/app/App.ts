@@ -14,7 +14,7 @@ type Phase = 'idle' | 'countdown' | 'playing' | 'paused' | 'over';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 
-const DEFAULT_CONFIG: MatchConfig = { mode: 'solo', p1: 'ivo', p2: 'nacre', arena: 'jardim', bots: 'atento', botCount: 3 };
+const DEFAULT_CONFIG: MatchConfig = { mode: 'solo', p1: 'ivo', p2: 'nacre', arena: 'ilha', bots: 'atento', botCount: 3 };
 
 const TILE_COLORS: Record<string, string> = { wall: '#5e4a6e', block: '#c46b3a', water: '#1f7fae', floor: '#d9c7a0' };
 

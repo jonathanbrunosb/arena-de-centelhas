@@ -5,7 +5,8 @@ Há duas origens de arte:
 | O quê | Fonte | Gerador | Saída publicada |
 |---|---|---|---|
 | Lutadores, esfera e ícones | ilustrações em `art/source/<id>.png` (fundo já removido) | `npm run art:import` (`scripts/import_art.py`, Python + Pillow + numpy) | `public/assets/fighters/<id>.png`, `<id>-retrato.png`, `public/assets/bomb.png`, `public/favicon.png`, `public/apple-touch-icon.png` |
-| Tilesets das arenas e efeitos | `art/tiles.mjs` | `npm run art` | `public/assets/arenas/<id>.png`, `public/assets/fx.png` |
+| Tilesets das arenas | vistas de cima em `referencias/arenas/<pasta>/Zenital.webp` (fora do Git) | `npm run art:arenas` (`scripts/import_arenas.py`, Python + Pillow) | `public/assets/arenas/<id>.png` |
+| Efeitos | `art/tiles.mjs` | `npm run art` | `public/assets/fx.png` |
 
 O jogo encontra os arquivos pelos identificadores estáveis do catálogo
 (`src/content/characters.ts` e `src/content/arenas.ts`). Se um arquivo faltar, usa um
@@ -59,9 +60,14 @@ alterna os quadros e pulsa cada vez mais rápido conforme o pavio acaba.
 
 ## Arena — `public/assets/arenas/<id>.png`
 
-7 quadros de 16 × 16 px (112 × 16): `0` piso A · `1` piso B · `2` parede · `3` bloco
-destrutível · `4` água A · `5` água B · `6` piso especial (ponte no Pátio/Arquipélago,
-caminho de pedras no Jardim, passarela dourada no Terraço — casas `=` do mapa).
+7 quadros de 64 × 64 px (448 × 64), exibidos em 16 unidades por casa: `0` piso A ·
+`1` piso B · `2` parede (rocha/coluna) · `3` bloco destrutível (caixote) · `4` água A ·
+`5` água B · `6` piso especial (casas `=`: ponte nos Platôs, ringue no Torneio).
+
+Os quadros são recortes de uma casa das vistas de cima. Para o piso emendar sem costura,
+a caixa vai de uma linha do rejunte à seguinte (a grade das ilustrações nem sempre é
+quadrada). Recorte só texturas genéricas: nada de construções, emblemas ou objetos
+reconhecíveis. As caixas ficam em `CROPS`, em `scripts/import_arenas.py`.
 
 ## Efeitos — `public/assets/fx.png`
 

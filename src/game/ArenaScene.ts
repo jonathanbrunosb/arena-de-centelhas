@@ -103,7 +103,7 @@ export class ArenaScene extends Phaser.Scene
                 const glyph = g.glyphs[idx(g, x, y)];
                 if (t === 'water')
                 {
-                    const w = this.add.image(px, py, tiles, (x + y) % 2 ? ARENA_FRAME.waterA : ARENA_FRAME.waterB).setOrigin(0).setDepth(0);
+                    const w = this.add.image(px, py, tiles, (x + y) % 2 ? ARENA_FRAME.waterA : ARENA_FRAME.waterB).setOrigin(0).setScale(1 / ZOOM).setDepth(0);
                     this.waters.push(w);
                     continue;
                 }
@@ -112,15 +112,15 @@ export class ArenaScene extends Phaser.Scene
                     .some(([dx, dy]) => g.glyphs[idx(g, x + dx, y + dy)] === '=' && tileAt(g, x + dx, y + dy) === 'floor');
                 if (glyph === '=' || nearPath)
                 {
-                    this.add.image(px, py, tiles, ARENA_FRAME.bridge).setOrigin(0).setDepth(0);
+                    this.add.image(px, py, tiles, ARENA_FRAME.bridge).setOrigin(0).setScale(1 / ZOOM).setDepth(0);
                     continue;
                 }
                 const alt = (x * 7 + y * 13) % 5 === 0;
-                this.add.image(px, py, tiles, alt ? ARENA_FRAME.floorB : ARENA_FRAME.floorA).setOrigin(0).setDepth(0);
-                if (t === 'wall') this.add.image(px, py, tiles, ARENA_FRAME.wall).setOrigin(0).setDepth(depthFor(y, 1));
+                this.add.image(px, py, tiles, alt ? ARENA_FRAME.floorB : ARENA_FRAME.floorA).setOrigin(0).setScale(1 / ZOOM).setDepth(0);
+                if (t === 'wall') this.add.image(px, py, tiles, ARENA_FRAME.wall).setOrigin(0).setScale(1 / ZOOM).setDepth(depthFor(y, 1));
                 if (t === 'block')
                 {
-                    const b = this.add.image(px + TILE / 2, py + TILE / 2, tiles, ARENA_FRAME.block).setDepth(depthFor(y, 1));
+                    const b = this.add.image(px + TILE / 2, py + TILE / 2, tiles, ARENA_FRAME.block).setScale(1 / ZOOM).setDepth(depthFor(y, 1));
                     this.blocks.set(idx(g, x, y), b);
                 }
             }
@@ -199,7 +199,7 @@ export class ArenaScene extends Phaser.Scene
             b.destroy();
             return;
         }
-        this.tweens.add({ targets: b, scale: 1.25, alpha: 0, duration: 260, onComplete: () => b.destroy() });
+        this.tweens.add({ targets: b, scale: 1.25 / ZOOM, alpha: 0, duration: 260, onComplete: () => b.destroy() });
         for (let i = 0; i < 6; i++)
         {
             const d = this.add.rectangle(b.x, b.y, 2, 2, i % 2 ? 0x6b4423 : 0xf0a070).setDepth(depthFor(y, 6));
