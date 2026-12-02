@@ -27,14 +27,19 @@ raios se dissipam após o fim. Também: `npm ci`, `npm run typecheck` e `npm run
 | Movimento reduzido | Chromium (`prefers-reduced-motion: reduce`) | 1280 × 720 | N | Rodada completa sem erros |
 | Som | Chromium | 1280 × 720 | N | AudioContext criado após interação e em estado `running`; botão/tecla M silencia e a preferência persiste ao recarregar. Não houve audição humana. |
 
+## Endereço publicado — https://jonathanbrunosb.github.io/arena-de-centelhas/ — 42/42 aprovados
+
+A mesma bateria do navegador foi repetida contra o site publicado pelo GitHub Pages
+(notebook, PC com dois jogadores, iPhone 13 e Pixel 7 emulados): imagens servidas do
+subcaminho, rodadas completas, pausa, rotação e revanche por teclado, clique e toque, sem
+erros no console. Uma rodada solo extra no Arquipélago terminou com resultado e marca ✖.
+
 ## Pendentes (não executados nesta entrega)
 
 - **Aparelho real (R):** Safari no iPhone e Chrome no Android — não havia aparelho disponível.
   Itens a conferir: barra de gestos/recorte, multitoque real, desbloqueio de áudio no iOS,
   desempenho em aparelho de entrada.
 - **Safari/WebKit e Firefox de desktop:** só o Chromium estava instalado.
-- **URL publicada:** o GitHub Pages ainda não foi habilitado; nenhuma partida foi validada no
-  endereço final.
 
 Para repetir: `npm run build` com `BASE_PATH=/arena-de-centelhas`, `npm run preview` e
 `node e2e/smoke.cjs http://localhost:4173/arena-de-centelhas/` (as capturas vão para `e2e/shots/`).

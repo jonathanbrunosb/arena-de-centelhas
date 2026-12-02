@@ -4,8 +4,7 @@ Jogo de arena 2D para navegador, em português do Brasil: solte a esfera de ener
 fuja do raio e seja o último de pé. Roda no computador, no notebook e no celular,
 sem conta, sem servidor e sem serviços pagos. Os bots são algoritmos locais.
 
-**Link público:** ainda não publicado. O endereço entra aqui depois do primeiro deploy
-(veja [Publicar no GitHub Pages](#publicar-no-github-pages)).
+**▶ Jogar agora: https://jonathanbrunosb.github.io/arena-de-centelhas/**
 
 ## Como jogar
 
