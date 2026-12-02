@@ -34,44 +34,49 @@
                 <h2 id="setup-h">Monte a partida</h2>
 
                 <fieldset id="fs-mode" class="group">
-                    <legend>Modo</legend>
+                    <legend><span class="step" aria-hidden="true"></span> Quem joga</legend>
                     <div class="options row">
-                        <label class="opt"><input type="radio" name="mode" value="solo" checked /><span><b>Solo</b><small>Você contra 1 a 3 bots</small></span></label>
-                        <label class="opt" id="opt-local"><input type="radio" name="mode" value="local" /><span><b>Dois no teclado</b><small>2 pessoas + até 2 bots</small></span></label>
+                        <label class="opt"><input type="radio" name="mode" value="solo" checked /><span><b>Solo</b><small>1 jogador</small></span></label>
+                        <label class="opt" id="opt-local"><input type="radio" name="mode" value="local" /><span><b>Dupla</b><small>2 jogadores no mesmo teclado</small></span></label>
                     </div>
                 </fieldset>
 
-                <fieldset id="fs-p1" class="group">
-                    <legend><span class="slot-tag" data-slot="0">▲</span> Jogador 1 <small class="desktop-only">WASD + Espaço</small></legend>
-                    <div class="options chars" data-name="p1"></div>
-                </fieldset>
-
-                <fieldset id="fs-p2" class="group" hidden>
-                    <legend><span class="slot-tag" data-slot="1">●</span> Jogador 2 <small>Setas + Enter</small></legend>
-                    <div class="options chars" data-name="p2"></div>
-                </fieldset>
-
-                <fieldset id="fs-arena" class="group">
-                    <legend>Arena</legend>
-                    <div class="options row arenas"></div>
-                </fieldset>
-
-                <fieldset id="fs-count" class="group">
-                    <legend>Quantos bots?</legend>
-                    <div class="options row count">
-                        <label class="opt"><input type="radio" name="botCount" value="0" /><span><b>Nenhum</b><small>Só os dois jogadores</small></span></label>
-                        <label class="opt"><input type="radio" name="botCount" value="1" /><span><b>1 bot</b><small>Duelo</small></span></label>
-                        <label class="opt"><input type="radio" name="botCount" value="2" /><span><b>2 bots</b><small>Trio</small></span></label>
-                        <label class="opt"><input type="radio" name="botCount" value="3" /><span><b>3 bots</b><small>Arena cheia</small></span></label>
+                <fieldset id="fs-fighters" class="group">
+                    <legend><span class="step" aria-hidden="true"></span> Lutadores</legend>
+                    <div class="subgroup" role="radiogroup" aria-labelledby="lbl-p1">
+                        <p id="lbl-p1" class="sublabel"><span class="slot-tag" data-slot="0">▲</span> Jogador 1 <small class="desktop-only">WASD + Espaço</small></p>
+                        <div class="options chars" data-name="p1"></div>
+                    </div>
+                    <div id="grp-p2" class="subgroup" role="radiogroup" aria-labelledby="lbl-p2" hidden>
+                        <p id="lbl-p2" class="sublabel"><span class="slot-tag" data-slot="1">●</span> Jogador 2 <small>Setas + Enter</small></p>
+                        <div class="options chars" data-name="p2"></div>
                     </div>
                 </fieldset>
 
                 <fieldset id="fs-bots" class="group">
-                    <legend>Nível dos bots</legend>
-                    <div class="options row bots"></div>
+                    <legend><span class="step" aria-hidden="true"></span> Bots</legend>
+                    <div class="subgroup" role="radiogroup" aria-labelledby="lbl-count">
+                        <p id="lbl-count" class="sublabel">Quantidade</p>
+                        <div class="options row count">
+                            <label class="opt"><input type="radio" name="botCount" value="0" /><span><b>Nenhum</b></span></label>
+                            <label class="opt"><input type="radio" name="botCount" value="1" /><span><b>1 bot</b></span></label>
+                            <label class="opt"><input type="radio" name="botCount" value="2" /><span><b>2 bots</b></span></label>
+                            <label class="opt"><input type="radio" name="botCount" value="3" /><span><b>3 bots</b></span></label>
+                        </div>
+                    </div>
+                    <div id="grp-level" class="subgroup" role="radiogroup" aria-labelledby="lbl-level">
+                        <p id="lbl-level" class="sublabel">Nível</p>
+                        <div class="options row bots"></div>
+                    </div>
+                </fieldset>
+
+                <fieldset id="fs-arena" class="group">
+                    <legend><span class="step" aria-hidden="true"></span> Arena</legend>
+                    <div class="options row arenas"></div>
                 </fieldset>
 
                 <div class="actions">
+                    <p id="setup-summary" class="summary" aria-live="polite"></p>
                     <button id="btn-back" class="btn" type="button">Voltar</button>
                     <button id="btn-start" class="btn primary" type="submit">Começar</button>
                 </div>

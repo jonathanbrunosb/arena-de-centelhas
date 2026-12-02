@@ -146,10 +146,10 @@ async function localTwo (browser)
     // Seleção por teclado: modo → seta para "Dois no teclado".
     await page.focus('#setup-form input[name="mode"]:checked');
     await page.keyboard.press('ArrowRight');
-    const p2Visible = await page.isVisible('#fs-p2');
+    const p2Visible = await page.isVisible('#grp-p2');
     record(t.profile, 'seta escolhe modo local e mostra Jogador 2', p2Visible);
     // Jogador 2 escolhe a Jandaia pelo clique.
-    await page.click('#fs-p2 input[value="jandaia"] + span');
+    await page.click('#grp-p2 input[value="jandaia"] + span');
     await page.click('#fs-arena input[value="arquipelago"] + span');
     await page.click('#btn-start');
     await waitFor(page, (s) => s.phase === 'playing');
@@ -200,8 +200,8 @@ async function mobile (browser, name, device)
         await touchAt(cdp, 'touchStart', [{ x: c.x, y: c.y, id: 9 }]);
         await touchAt(cdp, 'touchEnd', []);
     };
-    const localHidden = await page.$eval('#opt-local', (e) => e.hidden);
-    record(t.profile, 'celular prioriza solo (modo local oculto)', localHidden);
+    const localHidden = await page.$eval('#fs-mode', (e) => e.hidden);
+    record(t.profile, 'celular prioriza solo (escolha de modo oculta)', localHidden);
     await tap('#btn-play');
     await page.waitForSelector('#scr-setup:not([hidden])');
     await tap('#btn-start');

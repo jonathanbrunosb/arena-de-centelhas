@@ -123,8 +123,8 @@ export class App
 
         if (document.documentElement.classList.contains('coarse-only'))
         {
-            // No celular o foco é o modo solo.
-            $('#opt-local').hidden = true;
+            // No celular só existe o solo: a escolha de modo nem aparece.
+            $('#fs-mode').hidden = true;
             if (this.config.mode === 'local') this.config.mode = 'solo';
         }
         this.applyConfigToForm();
@@ -164,9 +164,9 @@ export class App
     private syncModeFields (): void
     {
         const form = this.readForm();
-        $('#fs-p2').hidden = form.mode !== 'local';
+        $('#grp-p2').hidden = form.mode !== 'local';
 
-        // Quantidade de bots válida para o modo: solo 1–3, dois jogadores 0–2.
+        // Quantidade de bots válida para o modo: solo 1–3, dupla 0–2 (sempre 2 a 4 lutadores).
         const { min, max } = botRange(form.mode);
         const radios = [...document.querySelectorAll<HTMLInputElement>('#setup-form input[name="botCount"]')];
         for (const r of radios)
@@ -178,7 +178,18 @@ export class App
         const wanted = Math.min(max, Math.max(min, form.botCount));
         const target = radios.find((r) => Number(r.value) === wanted);
         if (target && !target.checked) target.checked = true;
-        $('#fs-bots').hidden = wanted === 0;
+        $('#grp-level').hidden = wanted === 0;
+        $('#setup-summary').textContent = this.summary({ ...form, botCount: wanted });
+    }
+
+    /** Uma linha que descreve a partida montada (sem repetir as opções). */
+    private summary (c: MatchConfig): string
+    {
+        const people = c.mode === 'local'
+            ? `${characterById(c.p1).name} (J1) e ${characterById(c.p2).name} (J2)`
+            : `Você com ${characterById(c.p1).name}`;
+        const bots = c.botCount === 0 ? '' : ` + ${c.botCount} ${c.botCount === 1 ? 'bot' : 'bots'} ${DIFFICULTIES[c.bots].label.toLowerCase()}`;
+        return `${people}${bots}, todos contra todos · ${arenaById(c.arena).name}`;
     }
 
     // ------------------------------------------------------------------

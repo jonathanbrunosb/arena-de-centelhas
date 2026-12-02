@@ -8,7 +8,7 @@ sem conta, sem servidor e sem serviços pagos. Os bots são algoritmos locais.
 
 ## Como jogar
 
-- Toque/clique em **Jogar**, escolha modo, lutador, arena e nível dos bots, e **Começar**.
+- Toque/clique em **Jogar**, monte a partida (quem joga, lutadores, bots e arena) e **Começar**.
 - Solte a esfera, saia do alcance do raio (2 casas em cruz) e derrube os adversários.
 - O raio para em paredes, atravessa água e quebra só o primeiro bloco de cada direção.
 - Arenas: **Jardim Orbital** (pista em anel aberta, pedras em V — partidas de perseguição),
@@ -30,14 +30,20 @@ sem conta, sem servidor e sem serviços pagos. Os bots são algoritmos locais.
 Os menus aceitam Tab/setas, Enter para confirmar e clique/toque. Ao trocar de aba ou de
 aplicativo, a partida pausa e só volta com **Continuar**.
 
-### Modos
+### Montar a partida
 
-- **Solo:** você contra **1, 2 ou 3 bots** (escolha em "Quantos bots?"). Nível: Calmos,
-  Atentos ou Afiados — muda só o tempo de reação, a margem de segurança e a vontade de
-  atacar; as regras físicas são as mesmas de todos.
-- **Dois no teclado:** 2 pessoas no mesmo teclado + **0, 1 ou 2 bots** (apenas em
-  dispositivos com teclado).
-- Em duelos (2 lutadores) os inícios ficam em cantos opostos.
+A tela segue quatro etapas, sem repetir informação:
+
+1. **Quem joga:** *Solo* (1 jogador) ou *Dupla* (2 jogadores no mesmo teclado; só em
+   dispositivos com teclado — no celular esta etapa não aparece).
+2. **Lutadores:** escolha de cada jogador.
+3. **Bots:** quantidade (solo: 1 a 3; dupla: nenhum a 2 — a partida sempre tem de 2 a 4
+   lutadores) e nível (Calmos, Atentos ou Afiados: muda só o tempo de reação, a margem de
+   segurança e a vontade de atacar; as regras físicas são as mesmas para todos).
+4. **Arena.**
+
+Uma linha de resumo acima do botão **Começar** mostra a partida montada. Todos jogam
+contra todos; em duelos os inícios ficam em cantos opostos.
 
 ### Regras (valores iniciais, em `src/core/rules.ts`)
 

@@ -125,6 +125,15 @@ h1 {
 .group { border: 2px solid var(--line); border-radius: 14px; padding: 8px 12px 12px; margin: 0; background: #1a12304d; }
 .group legend { padding: 0 6px; font-weight: 800; display: flex; gap: 8px; align-items: center; }
 .options { display: grid; gap: 10px; }
+.subgroup { display: grid; gap: 6px; }
+.subgroup + .subgroup { margin-top: 12px; }
+.sublabel { margin: 0; font-weight: 700; font-size: 0.9rem; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+.setup { counter-reset: step; }
+.setup > .group:not([hidden]) { counter-increment: step; }
+.step::before { content: counter(step); }
+.step { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 0.85rem; }
+.options.row.count { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
+.summary { flex: 1 1 100%; margin: 0; text-align: center; color: var(--text); font-weight: 600; font-size: 0.95rem; }
 .options.row { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 .options.chars { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
@@ -159,7 +168,7 @@ h1 {
 
 .slot-tag { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: var(--c, #fff); color: #14101e; font-size: 0.9rem; }
 
-.actions { display: flex; gap: 12px; justify-content: flex-end; flex-wrap: wrap; position: sticky; bottom: 0; padding: 10px 0 4px; background: linear-gradient(transparent, var(--bg) 40%); }
+.actions { display: flex; gap: 10px 12px; justify-content: flex-end; flex-wrap: wrap; position: sticky; bottom: 0; padding: 10px 0 8px; background: var(--bg); border-top: 2px solid var(--line); box-shadow: 0 -12px 16px var(--bg); }
 .actions .btn { flex: 1 1 140px; max-width: 240px; }
 
 /* ---------- Partida ---------- */
