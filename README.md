@@ -63,7 +63,7 @@ reenquadra a arena sem perder nada.
 | Teclado — Jogador 1 | W A S D | Espaço | Esc pausa · M som |
 | Teclado — Jogador 2 | Setas | Enter | |
 | Teclado — modo solo | WASD **ou** setas | Espaço **ou** Enter | |
-| Celular | Direcional (segure e deslize) | Botão ● (outro polegar) | ⏸ pausa · 🔊 som |
+| Celular | Joystick de bolinha (arraste) | Botão da esfera (outro polegar) | ⏸ pausa · 🔊 som |
 | Controle (gamepad) | Direcional ou analógico esquerdo | A ou X | Start pausa/continua · B volta · nos menus o direcional navega e A confirma |
 
 Os menus aceitam Tab/setas, Enter para confirmar e clique/toque — e também controle.

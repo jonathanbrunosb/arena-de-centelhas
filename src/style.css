@@ -34,7 +34,14 @@ body {
 
 #app {
     position: fixed;
-    inset: 0;
+    inset: 0 0 auto 0;
+    /*
+     * Altura estável: 100svh é a área visível com as barras do navegador abertas e não
+     * muda quando a barra do Safari/Chrome aparece ou some durante o jogo. Com "inset: 0"
+     * a altura variava a cada toque, a arena era reenquadrada e a tela "tremia".
+     */
+    height: 100%;
+    height: 100svh;
     background:
         radial-gradient(ellipse at 50% -10%, #3a1f6b 0%, transparent 60%),
         radial-gradient(ellipse at 50% 120%, #2b1340 0%, transparent 55%),
@@ -218,11 +225,17 @@ h1 {
     min-height: 0;
 }
 #arena-wrap { grid-area: arena; position: relative; min-width: 0; min-height: 0; }
-#arena-host { position: absolute; inset: 0; outline: none; }
-/* O canvas cobre toda a área da arena; a resolução interna acompanha (createGame.fitCanvas). */
-#arena-host canvas { display: block; width: 100% !important; height: 100% !important; }
+#arena-host { position: absolute; inset: 0; outline: none; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+/*
+ * O tamanho do canvas (CSS e resolução interna) é definido junto, em createGame.fitCanvas.
+ * Nunca 100% via CSS: isso esticava a imagem antiga a cada mudança de tamanho até a
+ * resolução ser refeita — era a "tremedeira" no celular.
+ */
+#arena-host canvas { display: block; flex: none; }
 
 #hint { margin: 0; padding: 4px 10px 6px; text-align: center; font-size: 0.85rem; color: var(--muted); }
+/* No toque a dica tem uma linha e altura fixa: mudar o texto nunca reflui a partida. */
+html.touch #hint { height: calc(1.25em + 10px); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .touch-only { display: none; }
 
@@ -237,6 +250,46 @@ html.touch #stage {
 html.touch #pad { grid-area: pad; justify-self: start; align-self: center; }
 html.touch #bomb-btn { grid-area: bomb; justify-self: end; align-self: center; }
 
+#pad {
+    position: relative;
+    width: var(--pad);
+    height: var(--pad);
+    border-radius: 50%;
+    touch-action: none;
+    place-items: center;
+    /* Base do joystick: anel com leve profundidade. */
+    background: radial-gradient(circle at 50% 45%, #ffffff10 0, #ffffff08 55%, #00000033 100%);
+    border: 2px solid #ffffff2a;
+    box-shadow: inset 0 4px 14px #0007, 0 0 0 6px #ffffff08;
+}
+#pad.held { border-color: #ffd23f66; }
+/* Marcas das quatro direções; acendem conforme a direção ativa. */
+.stick-tick {
+    position: absolute; width: 0; height: 0; pointer-events: none;
+    border: 7px solid transparent; opacity: 0.45; transition: opacity 0.08s;
+}
+.stick-tick.up { top: 8px; left: 50%; margin-left: -7px; border-bottom-color: #fff; border-top-width: 0; }
+.stick-tick.down { bottom: 8px; left: 50%; margin-left: -7px; border-top-color: #fff; border-bottom-width: 0; }
+.stick-tick.left { left: 8px; top: 50%; margin-top: -7px; border-right-color: #fff; border-left-width: 0; }
+.stick-tick.right { right: 8px; top: 50%; margin-top: -7px; border-left-color: #fff; border-right-width: 0; }
+#pad[data-dir="up"] .stick-tick.up { border-bottom-color: var(--accent); opacity: 1; }
+#pad[data-dir="down"] .stick-tick.down { border-top-color: var(--accent); opacity: 1; }
+#pad[data-dir="left"] .stick-tick.left { border-right-color: var(--accent); opacity: 1; }
+#pad[data-dir="right"] .stick-tick.right { border-left-color: var(--accent); opacity: 1; }
+/* A bolinha: topo de manche, segue o polegar e volta ao centro ao soltar. */
+.stick-knob {
+    grid-area: 1 / 1;
+    width: 46%;
+    height: 46%;
+    border-radius: 50%;
+    pointer-events: none;
+    background: radial-gradient(circle at 35% 30%, #fff6 0, #ffe27a 22%, #f2b51f 55%, #a86d00 100%);
+    box-shadow: 0 6px 10px #0009, inset 0 -4px 6px #0004;
+    transition: transform 0.12s ease-out;
+    will-change: transform;
+}
+#pad.held .stick-knob { transition: none; }
+
 @media (orientation: landscape) {
     html.touch #stage {
         grid-template-columns: auto minmax(0, 1fr) auto;
@@ -249,33 +302,6 @@ html.touch #bomb-btn { grid-area: bomb; justify-self: end; align-self: center; }
 }
 #bomb-btn img { width: 74%; height: 74%; object-fit: cover; object-position: left center; pointer-events: none; -webkit-user-drag: none; }
 
-#pad {
-    position: relative;
-    width: var(--pad);
-    height: var(--pad);
-    border-radius: 50%;
-    background: #ffffff10;
-    border: 2px solid #ffffff26;
-    grid-template-columns: repeat(3, 1fr);
-    grid-template-rows: repeat(3, 1fr);
-    touch-action: none;
-}
-.pad-arm {
-    display: grid;
-    place-items: center;
-    color: #ffffffb0;
-    font-size: 1.1rem;
-    border-radius: 12px;
-    background: #ffffff14;
-    margin: 3px;
-    pointer-events: none;
-}
-.pad-arm.up { grid-area: 1 / 2; }
-.pad-arm.left { grid-area: 2 / 1; }
-.pad-arm.right { grid-area: 2 / 3; }
-.pad-arm.down { grid-area: 3 / 2; }
-.pad-arm.on { background: var(--accent); color: var(--accent-ink); }
-.pad-knob { grid-area: 2 / 2; margin: 10px; border-radius: 50%; background: #ffffff1f; pointer-events: none; }
 
 #bomb-btn {
     width: var(--bomb);
@@ -379,7 +405,8 @@ html.touch #bomb-btn { grid-area: bomb; justify-self: end; align-self: center; }
     #hud-players { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; gap: 4px; }
     #hud-timer { font-size: 1.3rem; min-width: 3.2ch; }
     .chip { position: relative; padding: 0; border: 0; background: none; gap: 0; }
-    .chip .nm, .chip .who { display: none; }
+    .chip .nm, .chip .who, .chip .pw, .chip .gh { display: none; }
+    .chip .pips { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); font-size: 0.5rem; letter-spacing: 0; line-height: 1; pointer-events: none; }
     .chip .face {
         display: block;
         width: 36px;
@@ -430,7 +457,7 @@ html.coarse-only .desktop-only { display: none; }
 #share-msg { font-size: 0.8rem; }
 
 /* Modo atração: rodada de bots atrás da tela inicial */
-#scr-title { position: relative; overflow: hidden; }
+#scr-title { overflow: hidden; }
 .attract {
     position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; object-fit: cover;
     image-rendering: pixelated; opacity: 0.38; pointer-events: none; z-index: 0;

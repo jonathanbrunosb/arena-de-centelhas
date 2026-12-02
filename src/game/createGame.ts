@@ -32,13 +32,29 @@ export function createGame (parent: HTMLElement): Phaser.Game
     return game;
 }
 
-/** Ajusta a resolução interna do canvas ao tamanho atual da área (× densidade da tela). */
-export function fitCanvas (game: Phaser.Game, parent: HTMLElement): void
+/**
+ * Ajusta o canvas ao tamanho atual da área: tamanho na tela (CSS, em px inteiros) e
+ * resolução interna (× densidade) mudam juntos, então a imagem nunca é esticada.
+ * Variações de até 2 px são ignoradas (arredondamentos e barras do navegador).
+ */
+export function fitCanvas (game: Phaser.Game, parent: HTMLElement): boolean
 {
     const r = parent.getBoundingClientRect();
-    if (r.width < 2 || r.height < 2) return;
+    if (r.width < 2 || r.height < 2) return false;
+    const cssW = Math.floor(r.width);
+    const cssH = Math.floor(r.height);
+    // O canvas só existe depois do boot do Phaser; antes disso, só a resolução é ajustada.
+    const canvas = game.canvas as HTMLCanvasElement | undefined;
+    const curW = canvas ? parseFloat(canvas.style.width) || 0 : 0;
+    const curH = canvas ? parseFloat(canvas.style.height) || 0 : 0;
+    if (canvas && Math.abs(curW - cssW) <= 2 && Math.abs(curH - cssH) <= 2) return false;
     const dpr = Math.min(MAX_DPR, window.devicePixelRatio || 1);
-    const w = Math.round(r.width * dpr);
-    const h = Math.round(r.height * dpr);
-    if (game.scale.width !== w || game.scale.height !== h) game.scale.resize(w, h);
+    game.scale.resize(Math.round(cssW * dpr), Math.round(cssH * dpr));
+    if (canvas)
+    {
+        canvas.style.width = `${cssW}px`;
+        canvas.style.height = `${cssH}px`;
+    }
+    game.registry.set('fits', (game.registry.get('fits') ?? 0) + 1);
+    return true;
 }
