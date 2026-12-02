@@ -16,7 +16,7 @@ validade dos inícios, saídas livres, fuga a partir do início e conectividade 
 rodadas só com bots terminando no tempo (2 arenas × 3 níveis × 4 sementes) · 1 humano × 1 bot ·
 raios se dissipam após o fim. Também: `npm ci`, `npm run typecheck` e `npm run build` sem erros.
 
-## Navegador — `dist/` servido em `/Bomberman_gragon/` — 42/42 aprovados
+## Navegador — `dist/` servido em `/arena-de-centelhas/` — 42/42 aprovados
 
 | Perfil | Navegador | Tela (CSS px) | Tipo | Resultado |
 |---|---|---|---|---|
@@ -36,5 +36,5 @@ raios se dissipam após o fim. Também: `npm ci`, `npm run typecheck` e `npm run
 - **URL publicada:** o GitHub Pages ainda não foi habilitado; nenhuma partida foi validada no
   endereço final.
 
-Para repetir: `npm run build` com `BASE_PATH=/Bomberman_gragon`, `npm run preview` e
-`node e2e/smoke.cjs http://localhost:4173/Bomberman_gragon/` (as capturas vão para `e2e/shots/`).
+Para repetir: `npm run build` com `BASE_PATH=/arena-de-centelhas`, `npm run preview` e
+`node e2e/smoke.cjs http://localhost:4173/arena-de-centelhas/` (as capturas vão para `e2e/shots/`).

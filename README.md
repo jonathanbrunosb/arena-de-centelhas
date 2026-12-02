@@ -60,9 +60,9 @@ npm run dev          # http://localhost:8080
 Para testar como no GitHub Pages (subcaminho):
 
 ```bash
-BASE_PATH=/Bomberman_gragon npm run build
-BASE_PATH=/Bomberman_gragon npm run preview      # http://localhost:4173/Bomberman_gragon/
-node e2e/smoke.cjs http://localhost:4173/Bomberman_gragon/
+BASE_PATH=/arena-de-centelhas npm run build
+BASE_PATH=/arena-de-centelhas npm run preview      # http://localhost:4173/arena-de-centelhas/
+node e2e/smoke.cjs http://localhost:4173/arena-de-centelhas/
 ```
 
 ## Publicar no GitHub Pages

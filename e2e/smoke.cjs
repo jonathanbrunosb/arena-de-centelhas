@@ -1,13 +1,13 @@
 /*
  * Teste ponta a ponta com Playwright (Chromium). Não roda no CI por padrão.
- * Uso: npm run build && node e2e/smoke.cjs [url]   (padrão http://localhost:4173/Bomberman_gragon/)
+ * Uso: npm run build && node e2e/smoke.cjs [url]   (padrão http://localhost:4173/arena-de-centelhas/)
  * Requer o pacote "playwright" disponível (npx playwright / instalação global).
  */
 const { chromium, devices } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 
-const URL = process.argv[2] || 'http://localhost:4173/Bomberman_gragon/';
+const URL = process.argv[2] || 'http://localhost:4173/arena-de-centelhas/';
 const OUT = process.env.SHOTS || path.join(__dirname, 'shots');
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -46,7 +46,7 @@ async function checkAssets (t)
 {
     const pngs = [...t.loaded].filter((u) => u.endsWith('.png'));
     const expected = ['fighters/lume.png', 'fighters/torio.png', 'fighters/nix.png', 'fighters/jandaia.png', 'arenas/patio.png', 'arenas/arquipelago.png', 'fx.png'];
-    const missing = expected.filter((e) => !pngs.some((u) => u.includes('/Bomberman_gragon/assets/' + e)));
+    const missing = expected.filter((e) => !pngs.some((u) => u.includes(new globalThis.URL(URL).pathname + 'assets/' + e)));
     const s = await snap(t.page);
     record(t.profile, 'imagens carregadas do subcaminho', missing.length === 0 && t.bad.length === 0 && (!s.missingArt || s.missingArt.length === 0), missing.concat(t.bad).join(', '));
 }
