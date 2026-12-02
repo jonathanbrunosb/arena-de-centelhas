@@ -10,7 +10,7 @@ export const TILE = 16;
  */
 export const ZOOM = 4;
 /** Quadro do lutador na textura (px) e tamanho exibido no mundo (unidades de casa). */
-export const FIGHTER_FRAME_W = 112;
+export const FIGHTER_FRAME_W = 128;
 export const FIGHTER_FRAME_H = 88;
 /** Altura exibida do quadro no mundo (22 unidades ≈ 1,4 casa). */
 export const FIGHTER_WORLD = FIGHTER_FRAME_H / ZOOM;

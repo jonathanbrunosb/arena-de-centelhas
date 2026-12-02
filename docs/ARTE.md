@@ -35,8 +35,8 @@ Imagens com fundo transparente (como a esfera) pulam a etapa 1.
 
 ## Lutador — `public/assets/fighters/<id>.png`
 
-Faixa com 10 quadros de 112 × 88 px (1120 × 88). A arena é desenhada com zoom 4, então
-cada quadro aparece com 28 × 22 unidades; a colisão continua sendo uma casa de 16 × 16.
+Faixa com 10 quadros de 128 × 88 px (1280 × 88). A arena é desenhada com zoom 4, então
+cada quadro aparece com 32 × 22 unidades; a colisão continua sendo uma casa de 16 × 16.
 
 | Quadro | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
 |---|---|---|---|---|---|---|---|---|---|---|

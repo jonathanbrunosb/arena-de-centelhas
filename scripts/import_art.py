@@ -6,7 +6,7 @@ Fluxo:
   1. (opcional) --raw id=arquivo.png ...  remove o fundo da ilustração original,
      recorta o personagem e salva a fonte limpa em art/source/<id>.png.
   2. Gera, a partir de art/source/, os arquivos publicados:
-       public/assets/fighters/<id>.png         10 quadros de 112×88 (folha de sprites)
+       public/assets/fighters/<id>.png         10 quadros de 128×88 (folha de sprites)
        public/assets/fighters/<id>-retrato.png retrato para menus (altura 240)
        public/assets/bomb.png                  2 quadros de 64×64 (esfera e brilho)
        public/favicon.png, public/apple-touch-icon.png
@@ -32,7 +32,7 @@ SOURCE = ROOT / 'art' / 'source'
 PUBLIC = ROOT / 'public'
 
 FIGHTERS = ['ivo', 'nacre', 'vesper', 'momo']
-FRAME_W = 112       # quadro do lutador (px); no jogo vale 28 × 22 unidades (escala 0,25)
+FRAME_W = 128       # quadro do lutador (px); no jogo vale 32 × 22 unidades (escala 0,25)
 FRAME_H = 88
 # Vistas de cada lutador em art/source/: <id>.png (frente) e, se existirem,
 # <id>-costas.png, <id>-lado.png, <id>-passo1.png, <id>-passo2.png.
