@@ -11,6 +11,9 @@ sem conta, sem servidor e sem serviços pagos. Os bots são algoritmos locais.
 - Toque/clique em **Jogar**, escolha modo, lutador, arena e nível dos bots, e **Começar**.
 - Solte a esfera, saia do alcance do raio (2 casas em cruz) e derrube os adversários.
 - O raio para em paredes, atravessa água e quebra só o primeiro bloco de cada direção.
+- Arenas: **Jardim Orbital** (pista em anel aberta, pedras em V — partidas de perseguição),
+  **Terraço Celeste** (anéis de muros com portões em cruz — partidas curtas de corredor),
+  além de **Pátio das Lanternas** e **Arquipélago das Marés**.
   Esferas atingidas explodem juntas (reação em cadeia).
 - Último de pé vence. Se ninguém sobrar, ou se o tempo acabar com mais de um de pé, é empate.
 - No solo, a rodada termina quando você cai, para a revanche ser imediata.
@@ -99,10 +102,10 @@ e2e/           teste no navegador (desktop, notebook, dois jogadores, celular em
    | `+` | bloco destrutível |
    | `.` | piso |
    | `~` | água (bloqueia passagem; o raio atravessa) |
-   | `=` | ponte (piso desenhado como ponte) |
+   | `=` | piso especial: ponte ou caminho, conforme o tileset da arena |
    | `1` `2` `3` `4` | inícios dos jogadores |
 
-2. Registre a arena em `src/content/arenas.ts` (`id`, `name`, `blurb`, `backdrop`, `map`).
+2. Registre a arena em `src/content/arenas.ts` (`id`, `name`, `blurb`, `backdrop`, `sky`, `pathColor`, `map`).
 3. Gere o tileset `public/assets/arenas/<id>.png` (acrescente uma paleta em `art/tiles.mjs`
    e rode `npm run art`, ou desenhe à mão seguindo `docs/ARTE.md`).
 4. Rode `npm test`. Os testes de mapa validam automaticamente: tamanho e moldura, quatro
@@ -129,7 +132,8 @@ testes continuam iguais e o Phaser pode usar o JSON só para decoração.
 ## Roteiro de expansão
 
 - Lutadores: 4 de 8 prontos (Lume, Tório, Nix, Jandaia). Faltam 4.
-- Arenas: 2 de 12 prontas (Pátio das Lanternas, Arquipélago das Marés). Faltam 10.
+- Arenas: 4 de 12 prontas (Jardim Orbital, Terraço Celeste, Pátio das Lanternas,
+  Arquipélago das Marés). Faltam 8.
 - Arte inspirada em franquias só entra com autorização do titular (veja `CREDITS.md`).
 - Ideias: itens de alcance/velocidade, placar de melhor de 3, controle por gamepad.
 

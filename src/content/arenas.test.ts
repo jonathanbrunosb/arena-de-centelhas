@@ -132,3 +132,41 @@ describe('arenas jogam de forma diferente', () =>
         expect(cells.some((c) => c.x === 6 && c.y === 3)).toBe(true); // cruzou o canal em (5,3)
     });
 });
+
+describe('identidade dos mapas novos', () =>
+{
+    it('Jardim Orbital: pista em anel totalmente livre ligando os quatro inícios', () =>
+    {
+        const g = arenaGrid('jardim');
+        const ring: Cell[] = [];
+        for (let x = 1; x <= 13; x++) ring.push({ x, y: 1 }, { x, y: 9 });
+        for (let y = 2; y <= 8; y++) ring.push({ x: 1, y }, { x: 13, y });
+        for (const c of ring) expect(tileAt(g, c.x, c.y), `${c.x},${c.y}`).toBe('floor');
+        const dist = bfs(g, g.spawns[0], (c) => tileAt(g, c.x, c.y) === 'floor');
+        for (const s of g.spawns) expect(dist.has(idx(g, s.x, s.y))).toBe(true);
+        expect(tileAt(g, 7, 5)).toBe('wall'); // pedra central
+    });
+
+    it('Terraço Celeste: dois anéis de muros com portões em cruz e centro protegido', () =>
+    {
+        const g = arenaGrid('terraco');
+        // Anel externo (colunas 2–12, linhas 2–8) e interno (colunas 4–10, linhas 4–6) com portões no meio.
+        const ringOk = (x0: number, x1: number, y0: number, y1: number) =>
+        {
+            for (let x = x0; x <= x1; x++)
+            {
+                for (const y of [y0, y1]) expect(tileAt(g, x, y), `${x},${y}`).toBe(x === 7 ? 'floor' : 'wall');
+            }
+            for (let y = y0 + 1; y < y1; y++)
+            {
+                for (const x of [x0, x1]) expect(tileAt(g, x, y), `${x},${y}`).toBe(y === 5 ? 'floor' : 'wall');
+            }
+        };
+        ringOk(2, 12, 2, 8);
+        ringOk(4, 10, 4, 6);
+        expect(tileAt(g, 7, 5)).toBe('wall'); // centro
+        // Do lado de fora não se entra no miolo sem abrir vasos.
+        const open = bfs(g, g.spawns[0], (c) => tileAt(g, c.x, c.y) === 'floor');
+        expect(open.has(idx(g, 6, 5))).toBe(false);
+    });
+});

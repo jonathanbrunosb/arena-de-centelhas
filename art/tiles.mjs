@@ -5,7 +5,8 @@ export const TILE = 16;
 
 /**
  * Ordem dos quadros de cada tileset de arena (mantenha ao trocar a arte):
- * 0 piso A · 1 piso B · 2 parede · 3 bloco · 4 água A · 5 água B · 6 ponte
+ * 0 piso A · 1 piso B · 2 parede · 3 bloco · 4 água A · 5 água B · 6 piso especial
+ * (ponte ou caminho, conforme a arena; casas '=' do mapa)
  */
 export const ARENA_FRAMES = ['floorA', 'floorB', 'wall', 'block', 'waterA', 'waterB', 'bridge'];
 
@@ -46,13 +47,32 @@ function bridge (p)
 }
 
 const PALETTES = {
+    jardim: {
+        style: 'garden',
+        floor: '#6cc24a', floorB: '#62b843', grout: '#4f9a37', fleck: ['#86d65e', '#579f3c', '#a3e07a'],
+        flower: ['#ffffff', '#ffd6f0', '#fff3a8'],
+        wallTop: '#b9b4c4', wall: '#7f7a8e', mortar: '#55506a', wallHi: '#e2deea', moss: '#4f9a37',
+        bush: '#2f8a3a', bushHi: '#55b84a', bushDark: '#1f5e2a', bloom: '#ff8fd0',
+        path: '#b8aec4', pathDark: '#8a809c', pathHi: '#d8d0e2',
+        water: '#1f7fae', waterHi: '#6fd0f0', waterDeep: '#165f85',
+    },
+    terraco: {
+        style: 'marble',
+        floor: '#f1ecf8', floorB: '#e9e2f3', grout: '#cfc4e0', vein: '#ddd3ec',
+        wallTop: '#cdbfe8', wall: '#7d6ca8', mortar: '#4f4275', wallHi: '#f4efff', gold: '#e2b23a',
+        jar: '#f2f0fa', jarDark: '#9a8fc0', jarHi: '#ffffff', band: '#3f6fd0',
+        path: '#efe7f7', pathDark: '#c4b8d8',
+        water: '#4fa8e8', waterHi: '#bfe8ff', waterDeep: '#2f7fc0',
+    },
     patio: {
+        style: 'patio',
         floor: '#d9b48a', floorB: '#cfa77c', grout: '#b48d66', fleck: ['#e6c79f', '#c49b70'],
         wallTop: '#c2593c', wall: '#8a3b2a', mortar: '#5e2519', wallHi: '#e07a55',
         jar: '#c46b3a', jarDark: '#7a3b1d', jarHi: '#f0a070', band: '#f2d16b',
         water: '#1f6f8e', waterHi: '#7fd0e8', waterDeep: '#155069', plank: '#a8743f', plankGap: '#6b4423', rope: '#d9c08a',
     },
     arquipelago: {
+        style: 'island',
         floor: '#5fae5a', floorB: '#58a454', grout: '#4b9448', fleck: ['#7cc46a', '#4a8f45', '#9bd47a'],
         wallTop: '#a5aebb', wall: '#6d7684', mortar: '#4b525e', wallHi: '#c8d0da', moss: '#3f8a46',
         jar: '#c9b24a', jarDark: '#8a6f22', jarHi: '#f0dc7a', band: '#8a5a2b',
@@ -129,20 +149,88 @@ function bamboo (p, base)
     return r.outline('#2f2410');
 }
 
+function floorGarden (p, alt)
+{
+    const r = floorIsland(p, alt);
+    const spots = alt ? [[9, 9], [2, 3]] : [[12, 6], [4, 12]];
+    spots.forEach(([x, y], i) => r.set(x, y, p.flower[(i + (alt ? 1 : 0)) % p.flower.length]));
+    return r;
+}
+
+function pathGarden (p)
+{
+    const r = tile().rect(0, 0, TILE, TILE, p.pathDark);
+    // Paralelepípedos irregulares.
+    const stones = [[0, 0, 7, 5], [8, 0, 8, 4], [0, 6, 5, 5], [6, 5, 6, 6], [13, 5, 3, 6], [0, 12, 8, 4], [9, 12, 7, 4]];
+    for (const [x, y, w, h] of stones)
+    {
+        r.rect(x, y, w - 1, h - 1, p.path).rect(x, y, w - 1, 1, p.pathHi);
+    }
+    return r;
+}
+
+function bushBlock (p, base)
+{
+    const r = base();
+    r.ellipse(8, 9.5, 7, 6, p.bushDark);
+    r.ellipse(7.5, 8.5, 6, 5.5, p.bush);
+    r.ellipse(6, 6.5, 3, 2.5, p.bushHi);
+    r.set(4, 9, p.bloom).set(10, 6, p.bloom).set(11, 11, p.bloom).set(7, 12, '#ffffff');
+    return r.outline('#173f1e');
+}
+
+function floorMarble (p, alt)
+{
+    const r = tile().rect(0, 0, TILE, TILE, alt ? p.floorB : p.floor);
+    // Veios suaves e rejunte.
+    const veins = alt ? [[2, 12], [3, 11], [4, 11], [5, 10], [6, 9]] : [[9, 3], [10, 4], [11, 4], [12, 5], [13, 7]];
+    for (const [x, y] of veins) r.set(x, y, p.vein);
+    r.rect(0, 15, TILE, 1, p.grout).rect(15, 0, 1, TILE, p.grout);
+    return r;
+}
+
+function wallMarble (p)
+{
+    const r = tile().rect(0, 0, TILE, TILE, p.wall);
+    r.rect(0, 0, TILE, 6, p.wallTop).rect(0, 0, TILE, 1, p.wallHi);
+    r.rect(0, 6, TILE, 1, p.gold);
+    r.rect(0, 14, TILE, 2, p.mortar);
+    r.rect(3, 8, 1, 5, p.wallTop).rect(12, 8, 1, 5, p.mortar);
+    r.rect(2, 2, 3, 1, p.vein ?? p.wall).rect(9, 3, 4, 1, p.vein ?? p.wall);
+    return r;
+}
+
+function pathMarble (p)
+{
+    const r = tile().rect(0, 0, TILE, TILE, p.path);
+    r.rect(0, 0, TILE, 1, p.gold).rect(0, 15, TILE, 1, p.gold);
+    r.rect(7, 4, 2, 8, p.pathDark).rect(4, 7, 8, 2, p.pathDark);
+    return r;
+}
+
+/** Identificadores das arenas com tileset gerado (mesmos ids do catálogo). */
+export const ARENA_IDS = Object.keys(PALETTES);
+
 export function arenaTileset (id)
 {
     const p = PALETTES[id];
     if (!p) throw new Error(`Paleta da arena '${id}' não encontrada`);
-    const island = id === 'arquipelago';
-    const floor = (alt) => (island ? floorIsland(p, alt) : floorPatio(p, alt));
+    const styles = {
+        patio: { floor: floorPatio, wall: wallPatio, block: jar, special: bridge },
+        island: { floor: floorIsland, wall: wallIsland, block: bamboo, special: bridge },
+        garden: { floor: floorGarden, wall: wallIsland, block: bushBlock, special: pathGarden },
+        marble: { floor: floorMarble, wall: wallMarble, block: jar, special: pathMarble },
+    };
+    const st = styles[p.style];
+    const floor = (alt) => st.floor(p, alt);
     const frames = [
         floor(false),
         floor(true),
-        island ? wallIsland(p) : wallPatio(p),
-        island ? bamboo(p, () => floor(false)) : jar(p, () => floor(false)),
+        st.wall(p),
+        st.block(p, () => floor(false)),
         water(p, 0),
         water(p, 1),
-        bridge(p),
+        st.special(p),
     ];
     return Raster.strip(frames);
 }

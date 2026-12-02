@@ -105,7 +105,10 @@ export class ArenaScene extends Phaser.Scene
                     this.waters.push(w);
                     continue;
                 }
-                if (glyph === '=')
+                // Caminho/ponte; o início sobre o caminho também é desenhado como caminho.
+                const nearPath = /[1-4]/.test(glyph) && [[1, 0], [-1, 0], [0, 1], [0, -1]]
+                    .some(([dx, dy]) => g.glyphs[idx(g, x + dx, y + dy)] === '=' && tileAt(g, x + dx, y + dy) === 'floor');
+                if (glyph === '=' || nearPath)
                 {
                     this.add.image(px, py, tiles, ARENA_FRAME.bridge).setOrigin(0).setDepth(0);
                     continue;

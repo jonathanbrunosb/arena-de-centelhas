@@ -20,7 +20,8 @@ para colisão, independentemente do desenho.
 ## Arena — `public/assets/arenas/<id>.png`
 
 7 quadros de 16 × 16 px (112 × 16): `0` piso A · `1` piso B · `2` parede · `3` bloco
-destrutível · `4` água A · `5` água B · `6` ponte.
+destrutível · `4` água A · `5` água B · `6` piso especial (ponte no Pátio/Arquipélago,
+caminho de pedras no Jardim, passarela dourada no Terraço — casas `=` do mapa).
 
 ## Efeitos — `public/assets/fx.png`
 

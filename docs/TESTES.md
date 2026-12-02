@@ -4,7 +4,7 @@ Legenda do tipo: **A** = teste automatizado (Node/Vitest) · **N** = navegador r
 automatizado (Chromium headless via Playwright) · **E** = celular **emulado** no Chromium
 (viewport, toque e multitoque via CDP) · **R** = aparelho real.
 
-## Automatizados (Vitest) — 32/32 aprovados
+## Automatizados (Vitest) — 44/44 aprovados
 
 `npm test`: bloqueio por parede · primeiro bloco destrutível · bloco atingido por dois raios ·
 reação em cadeia que volta à origem (cada esfera detona uma vez) · dano simultâneo e empate
@@ -14,7 +14,17 @@ sair) · outro lutador não entra na esfera · uma esfera ativa · velocidade e 
 nos três níveis · bot não solta esfera sem rota de fuga · bot solta esfera quando há fuga ·
 validade dos inícios, saídas livres, fuga a partir do início e conectividade dos dois mapas ·
 rodadas só com bots terminando no tempo (2 arenas × 3 níveis × 4 sementes) · 1 humano × 1 bot ·
-raios se dissipam após o fim. Também: `npm ci`, `npm run typecheck` e `npm run build` sem erros.
+raios se dissipam após o fim · os mesmos testes de mapa para as quatro arenas · identidade do
+Jardim Orbital (anel livre ligando os inícios) e do Terraço Celeste (dois anéis com portões em cruz).
+
+Simulação de 30 rodadas só com bots (nível Atentos) por arena — mostra que os mapas jogam diferente:
+
+| Arena | Vitórias / empates por tempo | Duração média | 1ª queda média |
+|---|---|---|---|
+| Jardim Orbital | 8 / 22 | 79 s | 25 s |
+| Terraço Celeste | 29 / 0 (1 empate sem sobreviventes) | 47 s | 9 s |
+| Pátio das Lanternas | 9 / 20 | 84 s | 18 s |
+| Arquipélago das Marés | 10 / 20 | 78 s | 17 s | Também: `npm ci`, `npm run typecheck` e `npm run build` sem erros.
 
 ## Navegador — `dist/` servido em `/arena-de-centelhas/` — 42/42 aprovados
 

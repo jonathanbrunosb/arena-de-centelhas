@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FIGHTERS, fighterSheet } from '../art/fighters.mjs';
 import { Raster } from '../art/raster.mjs';
-import { arenaTileset, fxSheet, iconRaster } from '../art/tiles.mjs';
+import { ARENA_IDS, arenaTileset, fxSheet, iconRaster } from '../art/tiles.mjs';
 import { encodePng } from './png.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -19,7 +19,7 @@ function write (file, raster)
 }
 
 for (const def of FIGHTERS) write(out('assets', 'fighters', `${def.id}.png`), fighterSheet(def));
-for (const id of ['patio', 'arquipelago']) write(out('assets', 'arenas', `${id}.png`), arenaTileset(id));
+for (const id of ARENA_IDS) write(out('assets', 'arenas', `${id}.png`), arenaTileset(id));
 write(out('assets', 'fx.png'), fxSheet());
 write(out('favicon.png'), iconRaster(32));
 write(out('apple-touch-icon.png'), iconRaster(176));
@@ -27,7 +27,7 @@ write(out('apple-touch-icon.png'), iconRaster(176));
 // Prancha de conferência (não publicada): todos os quadros ampliados.
 if (process.argv.includes('--preview'))
 {
-    const sheets = [...FIGHTERS.map(fighterSheet), arenaTileset('patio'), arenaTileset('arquipelago'), fxSheet()];
+    const sheets = [...FIGHTERS.map(fighterSheet), ...ARENA_IDS.map(arenaTileset), fxSheet()];
     const w = Math.max(...sheets.map((s) => s.w));
     const h = sheets.reduce((a, s) => a + s.h + 2, 0);
     const board = new Raster(w, h).rect(0, 0, w, h, '#3a3a4a');

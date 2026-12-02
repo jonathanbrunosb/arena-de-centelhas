@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { DIFFICULTIES, type Difficulty } from '../core/bot';
 import type { MatchEvent, MatchResult } from '../core/match';
-import { ARENAS, arenaGrid } from '../content/arenas';
+import { ARENAS, arenaById, arenaGrid } from '../content/arenas';
 import { CHARACTERS, SLOT_STYLES, characterById } from '../content/characters';
 import { BASE_URL } from '../game/assets';
 import { Sfx } from './audio';
@@ -14,7 +14,7 @@ type Phase = 'idle' | 'countdown' | 'playing' | 'paused' | 'over';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 
-const DEFAULT_CONFIG: MatchConfig = { mode: 'solo', p1: 'lume', p2: 'nix', arena: 'patio', bots: 'atento' };
+const DEFAULT_CONFIG: MatchConfig = { mode: 'solo', p1: 'lume', p2: 'nix', arena: 'jardim', bots: 'atento' };
 
 const TILE_COLORS: Record<string, string> = { wall: '#5e4a6e', block: '#c46b3a', water: '#1f7fae', floor: '#d9c7a0' };
 
@@ -102,7 +102,7 @@ export class App
             if (!ctx) return;
             g.tiles.forEach((t, i) =>
             {
-                ctx.fillStyle = g.glyphs[i] === '=' ? '#a8743f' : TILE_COLORS[t];
+                ctx.fillStyle = g.glyphs[i] === '=' ? arenaById(cv.dataset.arena!).pathColor : TILE_COLORS[t];
                 ctx.fillRect(i % g.cols, Math.floor(i / g.cols), 1, 1);
             });
             g.spawns.forEach((s, i) =>
@@ -325,6 +325,7 @@ export class App
         this.lastSecond = -1;
         this.renderHud();
         this.renderHint();
+        $('#arena-wrap').style.background = arenaById(this.config.arena).sky;
         $('#arena-host').focus({ preventScroll: true });
 
         const game = await this.ensureGame();
@@ -502,7 +503,7 @@ export class App
         cv.height = g.rows * k;
         g.tiles.forEach((t, i) =>
         {
-            ctx.fillStyle = g.glyphs[i] === '=' ? '#a8743f' : TILE_COLORS[t];
+            ctx.fillStyle = g.glyphs[i] === '=' ? arenaById(session.config.arena).pathColor : TILE_COLORS[t];
             ctx.fillRect((i % g.cols) * k, Math.floor(i / g.cols) * k, k, k);
         });
         for (const f of session.state.fighters)
