@@ -67,8 +67,8 @@ node e2e/smoke.cjs http://localhost:4173/arena-de-centelhas/
 
 ## Publicar no GitHub Pages
 
-O workflow `.github/workflows/pages.yml` testa todo pull request e, na branch `main`,
-publica **somente depois** de tipos, testes e build passarem. O artefato publicado é só `dist/`.
+O workflow `.github/workflows/pages.yml` testa todo pull request e todo push e, na branch
+padrão do repositório (`main`), publica **somente depois** de tipos, testes e build passarem. O artefato publicado é só `dist/`.
 A base do Vite vem do `actions/configure-pages` (subcaminho real do site) e é a mesma usada
 pelo Phaser para carregar as imagens (`import.meta.env.BASE_URL`).
 
