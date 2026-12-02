@@ -1,0 +1,144 @@
+# Arena de Centelhas
+
+Jogo de arena 2D para navegador, em português do Brasil: solte a esfera de energia,
+fuja do raio e seja o último de pé. Roda no computador, no notebook e no celular,
+sem conta, sem servidor e sem serviços pagos. Os bots são algoritmos locais.
+
+**Link público:** ainda não publicado. O endereço entra aqui depois do primeiro deploy
+(veja [Publicar no GitHub Pages](#publicar-no-github-pages)).
+
+## Como jogar
+
+- Toque/clique em **Jogar**, escolha modo, lutador, arena e nível dos bots, e **Começar**.
+- Solte a esfera, saia do alcance do raio (2 casas em cruz) e derrube os adversários.
+- O raio para em paredes, atravessa água e quebra só o primeiro bloco de cada direção.
+  Esferas atingidas explodem juntas (reação em cadeia).
+- Último de pé vence. Se ninguém sobrar, ou se o tempo acabar com mais de um de pé, é empate.
+- No solo, a rodada termina quando você cai, para a revanche ser imediata.
+
+### Controles
+
+| Dispositivo | Mover | Soltar esfera | Outros |
+|---|---|---|---|
+| Teclado — Jogador 1 | W A S D | Espaço | Esc pausa · M som |
+| Teclado — Jogador 2 | Setas | Enter | |
+| Teclado — modo solo | WASD **ou** setas | Espaço **ou** Enter | |
+| Celular | Direcional (segure e deslize) | Botão ● (outro polegar) | ⏸ pausa · 🔊 som |
+
+Os menus aceitam Tab/setas, Enter para confirmar e clique/toque. Ao trocar de aba ou de
+aplicativo, a partida pausa e só volta com **Continuar**.
+
+### Modos
+
+- **Solo:** você contra 3 bots (Calmos, Atentos ou Afiados — muda só o tempo de reação,
+  a margem de segurança e a vontade de atacar; as regras físicas são as mesmas de todos).
+- **Dois no teclado:** 2 pessoas no mesmo teclado + 2 bots (apenas em dispositivos com teclado).
+
+### Regras (valores iniciais, em `src/core/rules.ts`)
+
+Grade 15 × 11 · rodada de 90 s · pavio de 2 s · alcance 2 · 1 esfera ativa por lutador ·
+velocidade 4 casas/s · mesmo tamanho de colisão para todos.
+
+## Rodar localmente
+
+Requer Node 22 (veja `.nvmrc`; Node só é necessário para desenvolver, testar e gerar o build).
+
+```bash
+npm ci
+npm run dev          # http://localhost:8080
+```
+
+| Comando | O que faz |
+|---|---|
+| `npm test` | Testes automatizados das regras, do bot e dos mapas (Vitest) |
+| `npm run typecheck` | Checagem de tipos (TypeScript) |
+| `npm run build` | Gera o site estático em `dist/` |
+| `npm run preview` | Serve `dist/` localmente |
+| `npm run art` | Regenera os PNGs a partir de `art/*.mjs` |
+| `npm run test:e2e` | Teste no navegador (Playwright/Chromium), com `dist/` servido em subcaminho |
+
+Para testar como no GitHub Pages (subcaminho):
+
+```bash
+BASE_PATH=/Bomberman_gragon npm run build
+BASE_PATH=/Bomberman_gragon npm run preview      # http://localhost:4173/Bomberman_gragon/
+node e2e/smoke.cjs http://localhost:4173/Bomberman_gragon/
+```
+
+## Publicar no GitHub Pages
+
+O workflow `.github/workflows/pages.yml` testa todo pull request e, na branch `main`,
+publica **somente depois** de tipos, testes e build passarem. O artefato publicado é só `dist/`.
+A base do Vite vem do `actions/configure-pages` (subcaminho real do site) e é a mesma usada
+pelo Phaser para carregar as imagens (`import.meta.env.BASE_URL`).
+
+Passos de conta (uma vez):
+
+1. No GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+2. Leve o código para a branch `main` (merge do pull request).
+3. Acompanhe em **Actions → CI e GitHub Pages**. O endereço aparece no job *Publicar*
+   (formato `https://<usuário>.github.io/<repositório>/`). Copie-o para o topo deste README.
+
+## Estrutura
+
+```
+src/core/      regras puras, sem Phaser: grade, raio, partida, bot (BFS), runner + testes
+src/content/   catálogos com ids estáveis (lutadores, arenas) e mapas em texto
+src/game/      Phaser: carrega arte e desenha a arena a partir da mesma matriz da simulação
+src/app/       telas HTML, placar, entradas de teclado/toque, áudio sintetizado, pausa
+art/ scripts/  gerador da pixel art original → public/assets/*.png
+e2e/           teste no navegador (desktop, notebook, dois jogadores, celular emulado)
+```
+
+## Contribuir com um novo mapa
+
+1. Crie `src/content/maps/<id>.txt` com 15 colunas × 11 linhas (linhas com `;` são comentários):
+
+   | Caractere | Significado |
+   |---|---|
+   | `#` | parede fixa (bloqueia passagem e raio) |
+   | `+` | bloco destrutível |
+   | `.` | piso |
+   | `~` | água (bloqueia passagem; o raio atravessa) |
+   | `=` | ponte (piso desenhado como ponte) |
+   | `1` `2` `3` `4` | inícios dos jogadores |
+
+2. Registre a arena em `src/content/arenas.ts` (`id`, `name`, `blurb`, `backdrop`, `map`).
+3. Gere o tileset `public/assets/arenas/<id>.png` (acrescente uma paleta em `art/tiles.mjs`
+   e rode `npm run art`, ou desenhe à mão seguindo `docs/ARTE.md`).
+4. Rode `npm test`. Os testes de mapa validam automaticamente: tamanho e moldura, quatro
+   inícios em piso, **duas saídas livres por início**, fuga possível depois de soltar a esfera
+   no início, conexão de todas as áreas depois de abrir os blocos e rodadas só com bots
+   terminando dentro do tempo.
+
+### Terceira arena e quinto lutador
+
+- **Terceira arena:** os passos acima. Nada na lógica muda.
+- **Quinto lutador:** adicione um item em `CHARACTERS` (`src/content/characters.ts`) e o
+  desenho em `art/fighters.mjs` (ou um PNG próprio no layout de `docs/ARTE.md`), rode
+  `npm run art`. A seleção, o carregamento e os bots já leem o catálogo. A partida continua
+  com 4 participantes; com mais de 4 lutadores, os bots sorteiam entre os não escolhidos.
+
+### Edição visual de mapas (Tiled)
+
+Para os 12 mapas previstos, o [Tiled](https://github.com/mapeditor/tiled) é a opção indicada
+quando houver arte por camada (decoração, variações de piso). Recomendação: manter os `.txt`
+como fonte da regra e, quando necessário, exportar do Tiled em JSON com uma camada `grade`
+cujos tiles usem a mesma legenda; um conversor pequeno gera o `.txt`. Assim a simulação e os
+testes continuam iguais e o Phaser pode usar o JSON só para decoração.
+
+## Roteiro de expansão
+
+- Lutadores: 4 de 8 prontos (Lume, Tório, Nix, Jandaia). Faltam 4.
+- Arenas: 2 de 12 prontas (Pátio das Lanternas, Arquipélago das Marés). Faltam 10.
+- Arte inspirada em franquias só entra com autorização do titular (veja `CREDITS.md`).
+- Ideias: itens de alcance/velocidade, placar de melhor de 3, controle por gamepad.
+
+## Arte, direitos e referências
+
+Toda a arte e os sons distribuídos são originais (detalhes em `CREDITS.md`). Estudos visuais
+locais ficam em `referencias/`, que o Git ignora; não os coloque em `public/`.
+
+## Licença
+
+Código e arte próprios: MIT (`LICENSE`). Terceiros: `CREDITS.md` e `public/THIRD_PARTY_NOTICES.txt`.

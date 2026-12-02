@@ -1,0 +1,304 @@
+/*
+ * Teste ponta a ponta com Playwright (Chromium). Não roda no CI por padrão.
+ * Uso: npm run build && node e2e/smoke.cjs [url]   (padrão http://localhost:4173/Bomberman_gragon/)
+ * Requer o pacote "playwright" disponível (npx playwright / instalação global).
+ */
+const { chromium, devices } = require('playwright');
+const fs = require('fs');
+const path = require('path');
+
+const URL = process.argv[2] || 'http://localhost:4173/Bomberman_gragon/';
+const OUT = process.env.SHOTS || path.join(__dirname, 'shots');
+fs.mkdirSync(OUT, { recursive: true });
+
+const results = [];
+function record (profile, test, ok, note = '') { results.push({ profile, test, ok, note }); console.log(`${ok ? 'OK  ' : 'FALHA'} [${profile}] ${test}${note ? ' — ' + note : ''}`); }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const snap = (page) => page.evaluate(() => window.__arena.snapshot());
+
+async function waitFor (page, fn, timeout = 15000, every = 100)
+{
+    const t0 = Date.now();
+    while (Date.now() - t0 < timeout)
+    {
+        const s = await snap(page);
+        if (fn(s)) return s;
+        await sleep(every);
+    }
+    throw new Error('tempo esgotado esperando condição');
+}
+
+async function open (browser, profile, ctxOpts, query = '')
+{
+    const ctx = await browser.newContext(ctxOpts);
+    const page = await ctx.newPage();
+    const errors = [];
+    const bad = [];
+    const loaded = new Set();
+    page.on('pageerror', (e) => errors.push(String(e)));
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('response', (r) => { if (r.status() >= 400) bad.push(`${r.status()} ${r.url()}`); else loaded.add(r.url()); });
+    await page.goto(URL + query, { waitUntil: 'load' });
+    return { ctx, page, errors, bad, loaded, profile };
+}
+
+async function checkAssets (t)
+{
+    const pngs = [...t.loaded].filter((u) => u.endsWith('.png'));
+    const expected = ['fighters/lume.png', 'fighters/torio.png', 'fighters/nix.png', 'fighters/jandaia.png', 'arenas/patio.png', 'arenas/arquipelago.png', 'fx.png'];
+    const missing = expected.filter((e) => !pngs.some((u) => u.includes('/Bomberman_gragon/assets/' + e)));
+    const s = await snap(t.page);
+    record(t.profile, 'imagens carregadas do subcaminho', missing.length === 0 && t.bad.length === 0 && (!s.missingArt || s.missingArt.length === 0), missing.concat(t.bad).join(', '));
+}
+
+async function desktop (browser)
+{
+    // Notebook: 1366×768 com barra do navegador visível (~111 px) → 1366×657 de área útil.
+    const t = await open(browser, 'notebook 1366×657', { viewport: { width: 1366, height: 657 } });
+    const { page } = t;
+
+    // Fluxo só pelo teclado.
+    const focused = await page.evaluate(() => document.activeElement && document.activeElement.id);
+    record(t.profile, 'foco inicial em Jogar', focused === 'btn-play', focused);
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('#scr-setup:not([hidden])');
+    await page.keyboard.press('Enter'); // começa com o padrão (solo)
+    await waitFor(page, (s) => s.phase === 'playing');
+    await checkAssets(t);
+    record(t.profile, 'partida solo iniciada por teclado', true);
+
+    const layout = await page.evaluate(() =>
+    {
+        const c = document.querySelector('#arena-host canvas').getBoundingClientRect();
+        const hud = document.querySelector('#hud').getBoundingClientRect();
+        const hint = document.querySelector('#hint').getBoundingClientRect();
+        return { c: [c.left, c.top, c.width, c.height], hud: hud.bottom, hintBottom: hint.bottom, vh: innerHeight, vw: innerWidth, sw: document.documentElement.scrollWidth };
+    });
+    const fits = layout.c[1] >= layout.hud - 1 && layout.c[1] + layout.c[3] <= layout.vh && layout.hintBottom <= layout.vh && layout.sw <= layout.vw;
+    record(t.profile, 'arena, placar e ações cabem na tela', fits, JSON.stringify(layout));
+    await page.screenshot({ path: path.join(OUT, 'notebook-partida.png') });
+
+    // Movimento + esfera (WASD + Espaço).
+    const before = await snap(page);
+    const me = before.fighters[0];
+    await page.keyboard.down('KeyD'); await sleep(300); await page.keyboard.up('KeyD');
+    await page.keyboard.down('KeyS'); await sleep(300); await page.keyboard.up('KeyS');
+    let s = await snap(page);
+    record(t.profile, 'WASD move o jogador', s.fighters[0].x !== me.x || s.fighters[0].y !== me.y, `${me.x},${me.y} → ${s.fighters[0].x},${s.fighters[0].y}`);
+    await page.keyboard.press('Space');
+    await sleep(50);
+    s = await snap(page);
+    record(t.profile, 'Espaço solta a esfera', s.bombs >= 1);
+    // Fuga com setas (solo aceita as duas combinações).
+    await page.keyboard.down('ArrowUp'); await sleep(260); await page.keyboard.up('ArrowUp');
+    await page.keyboard.down('ArrowLeft'); await sleep(260); await page.keyboard.up('ArrowLeft');
+
+    // Pausa e retomada.
+    await page.keyboard.press('Escape');
+    s = await snap(page);
+    const t1 = s.timeLeftMs;
+    await sleep(600);
+    s = await snap(page);
+    record(t.profile, 'Esc pausa e congela o tempo', s.phase === 'paused' && s.timeLeftMs === t1);
+    const resumeFocus = await page.evaluate(() => document.activeElement.id);
+    await page.keyboard.press('Enter');
+    s = await snap(page);
+    record(t.profile, 'Enter retoma (foco em Continuar)', s.phase === 'playing' && resumeFocus === 'btn-resume');
+
+    // Perda de foco: pausa e limpa entradas.
+    await page.keyboard.down('KeyD');
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await page.keyboard.up('KeyD');
+    s = await snap(page);
+    record(t.profile, 'perder o foco pausa a partida', s.phase === 'paused');
+    await page.click('#btn-resume');
+
+    // Acelera para concluir a rodada.
+    await page.evaluate(() => window.__arena.setSpeed(12));
+    s = await waitFor(page, (x) => x.phase === 'over', 30000);
+    await page.waitForSelector('#ov-result:not([hidden])');
+    await sleep(700);
+    const title = await page.textContent('#result-h');
+    const hits = s.fighters.filter((f) => !f.alive).length;
+    const markers = await page.$$eval('#result-list li', (els) => els.map((e) => e.textContent));
+    record(t.profile, 'rodada solo completa com resultado', !!title, `${title} | ${JSON.stringify(s.result)} | caídos ${hits}`);
+    record(t.profile, 'resultado lista as casas atingidas', markers.filter((m) => m.includes('Atingido')).length === hits, markers.join(' / '));
+    await page.screenshot({ path: path.join(OUT, 'notebook-resultado.png') });
+    const remFocus = await page.evaluate(() => document.activeElement.id);
+    await page.keyboard.press('Enter');
+    s = await waitFor(page, (x) => x.phase === 'countdown' || x.phase === 'playing');
+    record(t.profile, 'revanche pelo teclado', remFocus === 'btn-rematch' && s.timeLeftMs > 89000);
+
+    // Recarregar a página.
+    await page.reload({ waitUntil: 'load' });
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    await waitFor(page, (x) => x.phase === 'playing');
+    record(t.profile, 'recarregar e jogar de novo', t.errors.length === 0, t.errors.join(' | '));
+    await t.ctx.close();
+}
+
+async function localTwo (browser)
+{
+    const t = await open(browser, 'PC 1920×969 dois jogadores', { viewport: { width: 1920, height: 969 } });
+    const { page } = t;
+    await page.click('#btn-play');
+    // Seleção por teclado: modo → seta para "Dois no teclado".
+    await page.focus('#setup-form input[name="mode"]:checked');
+    await page.keyboard.press('ArrowRight');
+    const p2Visible = await page.isVisible('#fs-p2');
+    record(t.profile, 'seta escolhe modo local e mostra Jogador 2', p2Visible);
+    // Jogador 2 escolhe a Jandaia pelo clique.
+    await page.click('#fs-p2 input[value="jandaia"] + span');
+    await page.click('#fs-arena input[value="arquipelago"] + span');
+    await page.click('#btn-start');
+    await waitFor(page, (s) => s.phase === 'playing');
+    const a = await snap(page);
+    record(t.profile, 'dois humanos + dois bots', a.fighters.filter((f) => f.kind === 'human').length === 2 && a.fighters.length === 4);
+    await page.keyboard.down('KeyS');
+    await page.keyboard.down('ArrowDown');
+    await sleep(300);
+    await page.keyboard.press('Space');
+    await page.keyboard.press('Enter');
+    await sleep(50);
+    const b = await snap(page);
+    await page.keyboard.up('KeyS');
+    await page.keyboard.up('ArrowDown');
+    const moved = (i) => a.fighters[i].x !== b.fighters[i].x || a.fighters[i].y !== b.fighters[i].y || a.fighters[i].ty !== b.fighters[i].ty;
+    record(t.profile, 'J1 (WASD) e J2 (setas) se movem ao mesmo tempo', moved(0) && moved(1));
+    record(t.profile, 'J1 e J2 soltam esferas (Espaço/Enter)', b.bombs >= 2, `esferas: ${b.bombs}`);
+    await page.screenshot({ path: path.join(OUT, 'pc-local.png') });
+    await page.evaluate(() => window.__arena.setSpeed(12));
+    await waitFor(page, (x) => x.phase === 'over', 30000);
+    await page.waitForSelector('#ov-result:not([hidden])');
+    await sleep(700);
+    await page.click('#btn-rematch');
+    const r = await waitFor(page, (x) => x.phase === 'countdown' || x.phase === 'playing');
+    record(t.profile, 'rodada local completa e revanche por clique', r.fighters.filter((f) => f.kind === 'human').length === 2, t.errors.join(' | '));
+    await t.ctx.close();
+}
+
+async function touchAt (cdp, type, points)
+{
+    await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+}
+
+async function center (page, sel)
+{
+    const r = await page.$eval(sel, (e) => { const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width, h: b.height }; });
+    return r;
+}
+
+async function mobile (browser, name, device)
+{
+    const t = await open(browser, name, { ...device });
+    const { page } = t;
+    const cdp = await page.context().newCDPSession(page);
+    const tap = async (sel) =>
+    {
+        const c = await center(page, sel);
+        await touchAt(cdp, 'touchStart', [{ x: c.x, y: c.y, id: 9 }]);
+        await touchAt(cdp, 'touchEnd', []);
+    };
+    const localHidden = await page.$eval('#opt-local', (e) => e.hidden);
+    record(t.profile, 'celular prioriza solo (modo local oculto)', localHidden);
+    await tap('#btn-play');
+    await page.waitForSelector('#scr-setup:not([hidden])');
+    await tap('#btn-start');
+    await waitFor(page, (s) => s.phase === 'playing');
+    await checkAssets(t);
+
+    const geo = await page.evaluate(() =>
+    {
+        const r = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
+        return { canvas: r('#arena-host canvas'), pad: r('#pad'), bomb: r('#bomb-btn'), pause: r('#btn-pause'), vw: innerWidth, vh: innerHeight, sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight };
+    });
+    const portrait = geo.vh > geo.vw;
+    const below = geo.pad.t >= geo.canvas.b - 1 && geo.bomb.t >= geo.canvas.b - 1;
+    record(t.profile, 'retrato: direcional e esfera abaixo da arena', portrait && below, JSON.stringify({ canvas: geo.canvas, pad: geo.pad, bomb: geo.bomb }));
+    const armMin = Math.min(geo.pad.w / 3, geo.bomb.w, geo.pause.w);
+    record(t.profile, 'alvos de toque ≥ 48 px', armMin >= 48, `menor: ${armMin.toFixed(1)}`);
+    record(t.profile, 'sem rolagem da página', geo.sw <= geo.vw && geo.sh <= geo.vh);
+    await page.screenshot({ path: path.join(OUT, `${name.replace(/\W+/g, '-')}-retrato.png`) });
+
+    // Dois dedos: segura direita no direcional e toca a esfera com o outro polegar.
+    const pad = await center(page, '#pad');
+    const bomb = await center(page, '#bomb-btn');
+    const s0 = await snap(page);
+    const hold = { x: pad.x + pad.w * 0.35, y: pad.y, id: 1 };
+    await touchAt(cdp, 'touchStart', [hold]);
+    await sleep(320);
+    await touchAt(cdp, 'touchStart', [hold, { x: bomb.x, y: bomb.y, id: 2 }]);
+    await sleep(60);
+    await touchAt(cdp, 'touchEnd', [hold]); // solta só a esfera
+    const s1 = await snap(page);
+    await sleep(350);
+    const s2 = await snap(page);
+    await touchAt(cdp, 'touchEnd', []);
+    const f0 = s0.fighters[0]; const f1 = s1.fighters[0]; const f2 = s2.fighters[0];
+    record(t.profile, 'segurar direção move', f1.x !== f0.x || f1.tx !== f0.tx, `${f0.x}→${f1.x}`);
+    record(t.profile, 'segundo dedo solta a esfera sem soltar a direção', s1.bombs >= 1);
+    record(t.profile, 'soltar um dedo preserva o outro (continua andando)', f2.x > f1.x || f2.tx > f1.tx || !f2.alive, `${f1.x},${f1.tx} → ${f2.x},${f2.tx}`);
+
+    // Rotação durante a partida.
+    const before = await snap(page);
+    const vp = page.viewportSize();
+    await page.setViewportSize({ width: vp.height, height: vp.width });
+    await sleep(500);
+    const after = await snap(page);
+    const geo2 = await page.evaluate(() =>
+    {
+        const r = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
+        return { canvas: r('#arena-host canvas'), pad: r('#pad'), bomb: r('#bomb-btn'), vw: innerWidth, vh: innerHeight };
+    });
+    const sides = geo2.pad.r <= geo2.canvas.l + 1 && geo2.bomb.l >= geo2.canvas.r - 1;
+    record(t.profile, 'paisagem: controles nas laterais', sides, JSON.stringify(geo2));
+    const kept = after.phase === before.phase || after.phase === 'paused';
+    record(t.profile, 'rotação preserva tempo, placar e posições', kept && after.timeLeftMs <= before.timeLeftMs && after.timeLeftMs > before.timeLeftMs - 2000 && after.fighters.length === 4,
+        `tempo ${before.timeLeftMs}→${after.timeLeftMs}`);
+    await page.screenshot({ path: path.join(OUT, `${name.replace(/\W+/g, '-')}-paisagem.png`) });
+
+    // Toque interrompido (troca de app): limpa comandos e pausa.
+    await touchAt(cdp, 'touchStart', [{ x: pad.y, y: pad.x, id: 3 }]);
+    await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
+    await touchAt(cdp, 'touchCancel', []);
+    const p = await snap(page);
+    record(t.profile, 'trocar de app pausa e limpa comandos', p.phase === 'paused');
+    await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); });
+    await tap('#btn-resume');
+
+    // Termina e pede revanche por toque.
+    await page.evaluate(() => window.__arena.setSpeed(12));
+    await waitFor(page, (x) => x.phase === 'over', 30000);
+    await page.waitForSelector('#ov-result:not([hidden])');
+    await sleep(700);
+    await page.screenshot({ path: path.join(OUT, `${name.replace(/\W+/g, '-')}-resultado.png`) });
+    await tap('#btn-rematch');
+    const r = await waitFor(page, (x) => x.phase === 'countdown' || x.phase === 'playing');
+    record(t.profile, 'revanche por toque', r.timeLeftMs > 89000, t.errors.join(' | '));
+    await t.ctx.close();
+}
+
+(async () =>
+{
+    const browser = await chromium.launch();
+    try
+    {
+        await desktop(browser);
+        await localTwo(browser);
+        await mobile(browser, 'iPhone 13 (emulado)', devices['iPhone 13']);
+        await mobile(browser, 'Pixel 7 (emulado)', devices['Pixel 7']);
+    }
+    catch (e)
+    {
+        record('geral', 'execução', false, e.stack);
+    }
+    finally
+    {
+        await browser.close();
+    }
+    fs.writeFileSync(path.join(OUT, 'resultados.json'), JSON.stringify(results, null, 2));
+    const failed = results.filter((r) => !r.ok);
+    console.log(`\n${results.length - failed.length}/${results.length} verificações ok`);
+    process.exit(failed.length ? 1 : 0);
+})();

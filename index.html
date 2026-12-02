@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#140d24" />
+    <meta name="description" content="Arena de Centelhas: solte a esfera, fuja do raio e seja o último de pé. Jogo de arena 2D para navegador, solo contra bots ou dois no mesmo teclado." />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>Arena de Centelhas</title>
+</head>
+
+<body>
+    <noscript>Ative o JavaScript para jogar a Arena de Centelhas.</noscript>
+    <div id="app">
+
+        <!-- Tela inicial -->
+        <section id="scr-title" class="screen" aria-labelledby="title-h">
+            <div class="title-card">
+                <img class="title-orb" src="/apple-touch-icon.png" alt="" width="88" height="88" />
+                <h1 id="title-h">Arena de Centelhas</h1>
+                <p class="tagline">Solte a esfera, fuja do raio e seja o último de pé.</p>
+                <button id="btn-play" class="btn primary big" type="button">Jogar</button>
+                <p class="keys-hint desktop-only">Enter confirma · Tab navega · Esc pausa</p>
+                <p class="credits-link"><a href="https://github.com/jonathanbrunosb/Bomberman_gragon" rel="noopener">Código aberto (MIT)</a></p>
+            </div>
+        </section>
+
+        <!-- Configuração da partida -->
+        <section id="scr-setup" class="screen" aria-labelledby="setup-h" hidden>
+            <form id="setup-form" class="setup" novalidate>
+                <h2 id="setup-h">Monte a partida</h2>
+
+                <fieldset id="fs-mode" class="group">
+                    <legend>Modo</legend>
+                    <div class="options row">
+                        <label class="opt"><input type="radio" name="mode" value="solo" checked /><span><b>Solo</b><small>Você contra 3 bots</small></span></label>
+                        <label class="opt" id="opt-local"><input type="radio" name="mode" value="local" /><span><b>Dois no teclado</b><small>2 pessoas + 2 bots</small></span></label>
+                    </div>
+                </fieldset>
+
+                <fieldset id="fs-p1" class="group">
+                    <legend><span class="slot-tag" data-slot="0">▲</span> Jogador 1 <small class="desktop-only">WASD + Espaço</small></legend>
+                    <div class="options chars" data-name="p1"></div>
+                </fieldset>
+
+                <fieldset id="fs-p2" class="group" hidden>
+                    <legend><span class="slot-tag" data-slot="1">●</span> Jogador 2 <small>Setas + Enter</small></legend>
+                    <div class="options chars" data-name="p2"></div>
+                </fieldset>
+
+                <fieldset id="fs-arena" class="group">
+                    <legend>Arena</legend>
+                    <div class="options row arenas"></div>
+                </fieldset>
+
+                <fieldset id="fs-bots" class="group">
+                    <legend>Bots</legend>
+                    <div class="options row bots"></div>
+                </fieldset>
+
+                <div class="actions">
+                    <button id="btn-back" class="btn" type="button">Voltar</button>
+                    <button id="btn-start" class="btn primary" type="submit">Começar</button>
+                </div>
+            </form>
+        </section>
+
+        <!-- Partida -->
+        <section id="scr-game" class="screen" aria-label="Partida" hidden>
+            <header id="hud">
+                <ol id="hud-players" aria-label="Participantes"></ol>
+                <div id="hud-timer" role="timer" aria-live="off">1:30</div>
+                <div class="hud-actions">
+                    <button id="btn-mute" class="icon-btn" type="button" aria-pressed="false" aria-label="Silenciar">🔊</button>
+                    <button id="btn-pause" class="icon-btn" type="button" aria-label="Pausar">⏸</button>
+                </div>
+            </header>
+
+            <div id="stage">
+                <div id="pad" class="touch-only" aria-label="Direcional" role="group">
+                    <span class="pad-arm up" data-dir="up">▲</span>
+                    <span class="pad-arm left" data-dir="left">◀</span>
+                    <span class="pad-arm right" data-dir="right">▶</span>
+                    <span class="pad-arm down" data-dir="down">▼</span>
+                    <span class="pad-knob"></span>
+                </div>
+                <div id="arena-wrap"><div id="arena-host" tabindex="-1"></div></div>
+                <button id="bomb-btn" class="touch-only" type="button" aria-label="Soltar esfera"><span>●</span></button>
+            </div>
+
+            <p id="hint" aria-live="polite"></p>
+
+            <div id="banner" class="banner" hidden aria-live="assertive"></div>
+
+            <div id="ov-pause" class="overlay" role="dialog" aria-modal="true" aria-labelledby="pause-h" hidden>
+                <div class="panel">
+                    <h2 id="pause-h" tabindex="-1">Pausado</h2>
+                    <p id="pause-why" class="muted"></p>
+                    <button id="btn-resume" class="btn primary" type="button">Continuar</button>
+                    <button id="btn-restart" class="btn" type="button">Reiniciar rodada</button>
+                    <button id="btn-quit" class="btn" type="button">Sair para o menu</button>
+                </div>
+            </div>
+
+            <div id="ov-result" class="overlay result" role="dialog" aria-modal="true" aria-labelledby="result-h" hidden>
+                <div class="panel result-panel">
+                    <div class="r-head">
+                        <h2 id="result-h" tabindex="-1"></h2>
+                        <p id="result-sub" class="muted"></p>
+                    </div>
+                    <figure class="r-map">
+                        <canvas id="result-map" width="150" height="110" role="img" aria-label="Mapa com as casas onde cada lutador foi atingido"></canvas>
+                        <figcaption>✖ = casa onde caiu</figcaption>
+                    </figure>
+                    <ol id="result-list"></ol>
+                    <div class="r-actions">
+                        <button id="btn-rematch" class="btn primary" type="button">Revanche</button>
+                        <button id="btn-change" class="btn" type="button">Trocar lutador ou arena</button>
+                        <button id="btn-menu" class="btn" type="button">Menu inicial</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

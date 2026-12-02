@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest';
+import { blastCells } from './blast';
+import { DIFFICULTIES, type Difficulty } from './bot';
+import { createRunner } from './runner';
+import { addBomb, grid, run } from './test-helpers';
+
+const OPEN = grid(
+    '#########',
+    '#1......#',
+    '#.#.#.#.#',
+    '#....2..#',
+    '#.#.#.#.#',
+    '#3.....4#',
+    '#########',
+);
+
+const levels = Object.keys(DIFFICULTIES) as Difficulty[];
+
+describe('bot', () =>
+{
+    for (const difficulty of levels)
+    {
+        it(`foge da zona de explosão prevista (${difficulty})`, () =>
+        {
+            for (let seed = 1; seed <= 5; seed++)
+            {
+                const r = createRunner(OPEN, [
+                    { characterId: 'lume', name: 'Humano', kind: 'human' },
+                    { characterId: 'nix', name: 'Bot', kind: 'bot' },
+                ], { seed, difficulty });
+                const bot = r.state.fighters[1]; // começa em (7,1) -> movido para o centro
+                bot.x = bot.tx = 5;
+                bot.y = bot.ty = 3;
+                const bomb = addBomb(r.state, { x: 5, y: 3, owner: 0, passers: [1] });
+                const danger = blastCells(r.state.grid, bomb).cells;
+
+                run({ step: (dt) => r.step(dt, []) }, 2400);
+                expect(bot.alive, `seed ${seed}`).toBe(true);
+                expect(danger.some((c) => c.x === bot.x && c.y === bot.y)).toBe(false);
+            }
+        });
+    }
+
+    it('não solta a esfera quando não existe rota de fuga', () =>
+    {
+        const trap = grid(
+            '#########',
+            '#1+######',
+            '#########',
+            '#2.3..4.#',
+            '#########',
+        );
+        const r = createRunner(trap, [
+            { characterId: 'lume', name: 'Bot', kind: 'bot' },
+            { characterId: 'nix', name: 'Humano', kind: 'human' },
+        ], { difficulty: 'afiado' });
+        let placed = 0;
+        for (let t = 0; t < 4000; t += 16) placed += r.step(16, []).filter((e) => e.type === 'bomb-placed').length;
+        expect(placed).toBe(0);
+        expect(r.state.fighters[0].alive).toBe(true);
+    });
+
+    it('solta a esfera perto de um bloco quando há rota de fuga', () =>
+    {
+        const g = grid(
+            '#########',
+            '#1+.....#',
+            '#.#######',
+            '#..2.3.4#',
+            '#########',
+        );
+        const r = createRunner(g, [
+            { characterId: 'lume', name: 'Bot', kind: 'bot' },
+            { characterId: 'nix', name: 'Humano', kind: 'human' },
+        ], { difficulty: 'atento' });
+        const events = [];
+        for (let t = 0; t < 4000; t += 16) events.push(...r.step(16, []));
+        expect(events.some((e) => e.type === 'bomb-placed')).toBe(true);
+        expect(events.some((e) => e.type === 'block-destroyed')).toBe(true);
+        expect(r.state.fighters[0].alive).toBe(true);
+    });
+});

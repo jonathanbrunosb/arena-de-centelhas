@@ -1,0 +1,615 @@
+import type Phaser from 'phaser';
+import { DIFFICULTIES, type Difficulty } from '../core/bot';
+import type { MatchEvent, MatchResult } from '../core/match';
+import { ARENAS, arenaGrid } from '../content/arenas';
+import { CHARACTERS, SLOT_STYLES, characterById } from '../content/characters';
+import { BASE_URL } from '../game/assets';
+import { Sfx } from './audio';
+import { InputHub } from './input';
+import { Session, type MatchConfig, type Mode } from './session';
+import { load, save } from './storage';
+
+type Screen = 'title' | 'setup' | 'game';
+type Phase = 'idle' | 'countdown' | 'playing' | 'paused' | 'over';
+
+const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
+
+const DEFAULT_CONFIG: MatchConfig = { mode: 'solo', p1: 'lume', p2: 'nix', arena: 'patio', bots: 'atento' };
+
+const TILE_COLORS: Record<string, string> = { wall: '#5e4a6e', block: '#c46b3a', water: '#1f7fae', floor: '#d9c7a0' };
+
+function cellName (x: number, y: number): string
+{
+    return `${String.fromCharCode(64 + x)}${y}`;
+}
+
+function clock (ms: number): string
+{
+    const s = Math.ceil(ms / 1000);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+export class App
+{
+    private screen: Screen = 'title';
+    private phase: Phase = 'idle';
+    private readonly input = new InputHub();
+    private readonly sfx = new Sfx();
+    private game: Phaser.Game | null = null;
+    private gameReady: Promise<void> | null = null;
+    private session: Session | null = null;
+    private config: MatchConfig = load('config', DEFAULT_CONFIG);
+    private lastSecond = -1;
+    private timers: number[] = [];
+    private readonly speed = Math.min(10, Math.max(1, Number(new URLSearchParams(location.search).get('vel')) || 1));
+    private readonly touch: boolean;
+
+    constructor ()
+    {
+        const coarse = matchMedia('(pointer: coarse)').matches;
+        const anyFine = matchMedia('(any-pointer: fine)').matches;
+        this.touch = coarse || ('ontouchstart' in window && !anyFine);
+        document.documentElement.classList.toggle('touch', this.touch);
+        document.documentElement.classList.toggle('coarse-only', this.touch && !anyFine);
+        this.sfx.setMuted(load('prefs', { muted: false }).muted);
+
+        this.buildSetup();
+        this.bind();
+        this.renderMute();
+        this.show('title');
+        this.exposeDebug();
+    }
+
+    // ------------------------------------------------------------------
+    // Telas
+
+    private show (screen: Screen): void
+    {
+        this.screen = screen;
+        $('#scr-title').hidden = screen !== 'title';
+        $('#scr-setup').hidden = screen !== 'setup';
+        $('#scr-game').hidden = screen !== 'game';
+        if (screen === 'title') $('#btn-play').focus();
+        if (screen === 'setup')
+        {
+            const checked = document.querySelector<HTMLInputElement>('#setup-form input[name="mode"]:checked');
+            checked?.focus();
+        }
+    }
+
+    private buildSetup (): void
+    {
+        const charCard = (name: string, id: string, label: string, tagline: string) =>
+            `<label class="opt"><input type="radio" name="${name}" value="${id}" />` +
+            `<span><i class="sprite" data-char="${id}" aria-hidden="true"></i><b>${label}</b><small>${tagline}</small></span></label>`;
+
+        for (const group of ['p1', 'p2'])
+        {
+            $(`.chars[data-name="${group}"]`).innerHTML = CHARACTERS.map((c) => charCard(group, c.id, c.name, c.tagline)).join('');
+        }
+        document.querySelectorAll<HTMLElement>('.sprite[data-char]').forEach((el) =>
+        {
+            el.style.backgroundImage = `url("${BASE_URL}assets/fighters/${el.dataset.char}.png")`;
+        });
+
+        $('.arenas').innerHTML = ARENAS.map((a) =>
+            `<label class="opt"><input type="radio" name="arena" value="${a.id}" />` +
+            `<span><canvas class="minimap" data-arena="${a.id}" width="15" height="11" aria-hidden="true"></canvas><b>${a.name}</b><small>${a.blurb}</small></span></label>`).join('');
+        document.querySelectorAll<HTMLCanvasElement>('canvas.minimap').forEach((cv) =>
+        {
+            const g = arenaGrid(cv.dataset.arena!);
+            const ctx = cv.getContext('2d');
+            if (!ctx) return;
+            g.tiles.forEach((t, i) =>
+            {
+                ctx.fillStyle = g.glyphs[i] === '=' ? '#a8743f' : TILE_COLORS[t];
+                ctx.fillRect(i % g.cols, Math.floor(i / g.cols), 1, 1);
+            });
+            g.spawns.forEach((s, i) =>
+            {
+                ctx.fillStyle = SLOT_STYLES[i].color;
+                ctx.fillRect(s.x, s.y, 1, 1);
+            });
+        });
+
+        $('.bots').innerHTML = (Object.keys(DIFFICULTIES) as Difficulty[]).map((d) =>
+            `<label class="opt"><input type="radio" name="bots" value="${d}" /><span><b>${DIFFICULTIES[d].label}</b>` +
+            `<small>${d === 'calmo' ? 'Reagem devagar' : d === 'atento' ? 'Equilibrados' : 'Rápidos e ousados'}</small></span></label>`).join('');
+
+        document.querySelectorAll<HTMLElement>('.slot-tag').forEach((el) =>
+        {
+            el.style.setProperty('--c', SLOT_STYLES[Number(el.dataset.slot)].color);
+        });
+
+        if (document.documentElement.classList.contains('coarse-only'))
+        {
+            // No celular o foco é o modo solo.
+            $('#opt-local').hidden = true;
+            if (this.config.mode === 'local') this.config.mode = 'solo';
+        }
+        this.applyConfigToForm();
+    }
+
+    private applyConfigToForm (): void
+    {
+        const c = this.config;
+        const set = (name: string, value: string) =>
+        {
+            const el = document.querySelector<HTMLInputElement>(`#setup-form input[name="${name}"][value="${value}"]`)
+                ?? document.querySelector<HTMLInputElement>(`#setup-form input[name="${name}"]`);
+            if (el) el.checked = true;
+        };
+        set('mode', c.mode);
+        set('p1', c.p1);
+        set('p2', c.p2);
+        set('arena', c.arena);
+        set('bots', c.bots);
+        this.syncModeFields();
+    }
+
+    private readForm (): MatchConfig
+    {
+        const v = (name: string) => document.querySelector<HTMLInputElement>(`#setup-form input[name="${name}"]:checked`)?.value;
+        return {
+            mode: (v('mode') as Mode) ?? 'solo',
+            p1: v('p1') ?? CHARACTERS[0].id,
+            p2: v('p2') ?? CHARACTERS[1].id,
+            arena: v('arena') ?? ARENAS[0].id,
+            bots: (v('bots') as Difficulty) ?? 'atento',
+        };
+    }
+
+    private syncModeFields (): void
+    {
+        const local = this.readForm().mode === 'local';
+        $('#fs-p2').hidden = !local;
+    }
+
+    // ------------------------------------------------------------------
+    // Eventos
+
+    private bind (): void
+    {
+        // Áudio só depois de uma interação (Safari/Chrome móveis).
+        const unlock = () => this.sfx.unlock();
+        window.addEventListener('pointerdown', unlock, { capture: true });
+        // Notebook com tela sensível ao toque: mostra os controles no primeiro toque.
+        window.addEventListener('pointerdown', (e) =>
+        {
+            if (e.pointerType !== 'touch' || document.documentElement.classList.contains('touch')) return;
+            document.documentElement.classList.add('touch');
+            this.renderHint();
+            this.game?.scale.refresh();
+        }, { capture: true });
+        window.addEventListener('keydown', unlock, { capture: true });
+
+        $('#btn-play').addEventListener('click', () => { this.sfx.play('click'); this.show('setup'); });
+        $('#btn-back').addEventListener('click', () => this.show('title'));
+
+        const form = $<HTMLFormElement>('#setup-form');
+        form.addEventListener('change', () => this.syncModeFields());
+        form.addEventListener('submit', (e) =>
+        {
+            e.preventDefault();
+            this.config = this.readForm();
+            save('config', this.config);
+            this.sfx.play('click');
+            void this.startMatch();
+        });
+        form.addEventListener('keydown', (e) =>
+        {
+            if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT')
+            {
+                e.preventDefault();
+                form.requestSubmit();
+            }
+        });
+
+        $('#btn-pause').addEventListener('click', () => this.pause('Partida pausada.'));
+        $('#btn-mute').addEventListener('click', () => this.toggleMute());
+        $('#btn-resume').addEventListener('click', () => this.resume());
+        $('#btn-restart').addEventListener('click', () => void this.startMatch());
+        $('#btn-quit').addEventListener('click', () => this.quitToMenu('title'));
+        $('#btn-rematch').addEventListener('click', () => void this.startMatch());
+        $('#btn-change').addEventListener('click', () => this.quitToMenu('setup'));
+        $('#btn-menu').addEventListener('click', () => this.quitToMenu('title'));
+
+        this.input.attachTouch($('#pad'), $('#bomb-btn'));
+
+        window.addEventListener('keydown', (e) =>
+        {
+            // Enter segurado (bomba do jogador 2) não deve acionar botões de menu.
+            if (e.repeat && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return; }
+            if (e.key === 'Escape')
+            {
+                if (this.screen === 'setup') { e.preventDefault(); this.show('title'); return; }
+                if (this.screen === 'game')
+                {
+                    e.preventDefault();
+                    if (this.phase === 'playing' || this.phase === 'countdown') this.pause('Partida pausada.');
+                    else if (this.phase === 'paused') this.resume();
+                }
+                return;
+            }
+            if ((e.key === 'm' || e.key === 'M') && !e.ctrlKey && !e.metaKey && !e.altKey)
+            {
+                const t = e.target as HTMLElement;
+                if (t.tagName !== 'INPUT' || (t as HTMLInputElement).type === 'radio') this.toggleMute();
+            }
+        });
+
+        // Perda de foco: limpa entradas; troca de aba ou de app: pausa (retomar é ação explícita).
+        window.addEventListener('blur', () =>
+        {
+            this.input.clear();
+            this.pause('A janela perdeu o foco.');
+        });
+        document.addEventListener('visibilitychange', () =>
+        {
+            if (document.hidden)
+            {
+                this.input.clear();
+                this.pause('Você saiu da aba.');
+            }
+        });
+        window.addEventListener('pagehide', () => this.pause('Você saiu da página.'));
+
+        const refresh = () => this.game?.scale.refresh();
+        window.addEventListener('resize', refresh);
+        window.addEventListener('orientationchange', () => { this.input.clear(); setTimeout(refresh, 250); });
+        if ('ResizeObserver' in window) new ResizeObserver(refresh).observe($('#arena-wrap'));
+    }
+
+    private toggleMute (): void
+    {
+        this.sfx.setMuted(!this.sfx.muted);
+        save('prefs', { muted: this.sfx.muted });
+        this.renderMute();
+    }
+
+    private renderMute (): void
+    {
+        const b = $('#btn-mute');
+        b.textContent = this.sfx.muted ? '🔇' : '🔊';
+        b.setAttribute('aria-pressed', String(this.sfx.muted));
+        b.setAttribute('aria-label', this.sfx.muted ? 'Ativar som' : 'Silenciar');
+    }
+
+    // ------------------------------------------------------------------
+    // Partida
+
+    private async ensureGame (): Promise<Phaser.Game>
+    {
+        if (!this.game)
+        {
+            const { createGame } = await import('../game/createGame');
+            this.game = createGame($('#arena-host'));
+            const game = this.game;
+            this.gameReady = new Promise((resolve) =>
+            {
+                if (game.registry.get('assets-ready')) resolve();
+                else game.events.once('assets-ready', () => resolve());
+            });
+        }
+        await this.gameReady;
+        return this.game;
+    }
+
+    private clearTimers (): void
+    {
+        this.timers.forEach((t) => clearTimeout(t));
+        this.timers = [];
+    }
+
+    private later (ms: number, fn: () => void): void
+    {
+        this.timers.push(window.setTimeout(fn, ms));
+    }
+
+    async startMatch (): Promise<void>
+    {
+        this.clearTimers();
+        this.input.clear();
+        this.input.enabled = false;
+        this.input.twoPlayers = this.config.mode === 'local';
+        $('#ov-pause').hidden = true;
+        $('#ov-result').hidden = true;
+        this.show('game');
+        this.phase = 'countdown';
+
+        const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
+        const session = new Session(this.config, this.input, seed);
+        session.speed = this.speed;
+        session.onEvents = (ev) => this.onEvents(ev);
+        this.session = session;
+        this.lastSecond = -1;
+        this.renderHud();
+        this.renderHint();
+        $('#arena-host').focus({ preventScroll: true });
+
+        const game = await this.ensureGame();
+        if (this.session !== session) return;
+        game.scene.stop('arena');
+        game.scene.start('arena', { session });
+        game.resume();
+        requestAnimationFrame(() => game.scale.refresh());
+
+        this.banner('Prepare-se!', this.touch ? 'Direcional move · ● solta a esfera' : 'Solte a esfera e fuja do raio');
+        this.later(1100, () =>
+        {
+            if (this.session !== session || this.phase !== 'countdown') return;
+            this.banner('Já!');
+            this.sfx.play('go');
+            this.run();
+            this.later(500, () => this.banner(null));
+        });
+    }
+
+    private run (): void
+    {
+        if (!this.session) return;
+        this.phase = 'playing';
+        this.session.running = true;
+        this.input.enabled = true;
+        this.tickHud();
+    }
+
+    pause (why: string): void
+    {
+        if (this.screen !== 'game' || !this.session) return;
+        if (this.phase !== 'playing' && this.phase !== 'countdown') return;
+        this.clearTimers();
+        this.banner(null);
+        this.phase = 'paused';
+        this.session.running = false;
+        this.input.enabled = false;
+        this.input.clear();
+        $('#pause-why').textContent = why;
+        $('#ov-pause').hidden = false;
+        $('#btn-resume').focus();
+    }
+
+    resume (): void
+    {
+        if (this.phase !== 'paused' || !this.session) return;
+        $('#ov-pause').hidden = true;
+        $('#arena-host').focus({ preventScroll: true });
+        this.input.clear();
+        this.run();
+    }
+
+    private quitToMenu (to: 'title' | 'setup'): void
+    {
+        this.clearTimers();
+        this.phase = 'idle';
+        this.input.enabled = false;
+        this.input.clear();
+        if (this.session) this.session.running = false;
+        this.session = null;
+        this.banner(null);
+        $('#ov-pause').hidden = true;
+        $('#ov-result').hidden = true;
+        if (this.game)
+        {
+            this.game.scene.stop('arena');
+            this.game.pause();
+        }
+        if (to === 'setup') this.applyConfigToForm();
+        this.show(to);
+    }
+
+    private onEvents (events: MatchEvent[]): void
+    {
+        for (const e of events)
+        {
+            switch (e.type)
+            {
+                case 'bomb-placed': this.sfx.play('drop'); break;
+                case 'explosion': this.sfx.play('boom'); break;
+                case 'eliminated':
+                    this.sfx.play('out');
+                    this.renderHud();
+                    break;
+                case 'match-over': this.finish(e.result); break;
+                default: break;
+            }
+        }
+    }
+
+    private finish (result: MatchResult): void
+    {
+        this.phase = 'over';
+        this.input.enabled = false;
+        this.input.clear();
+        if (this.session) this.session.running = false;
+        this.renderHud();
+        const session = this.session;
+        this.later(900, () =>
+        {
+            if (this.session !== session || !session) return;
+            this.showResult(result, session);
+        });
+    }
+
+    private showResult (result: MatchResult, session: Session): void
+    {
+        const s = session.state;
+        const humans = s.fighters.filter((f) => f.kind === 'human');
+        let title = 'Empate!';
+        let sub = '';
+        let sound: 'win' | 'lose' | 'draw' = 'draw';
+
+        if (result.kind === 'win')
+        {
+            const w = s.fighters[result.winnerId];
+            if (w.kind === 'human')
+            {
+                title = humans.length > 1 ? `${w.name} venceu!` : 'Vitória!';
+                sound = 'win';
+            }
+            else
+            {
+                title = humans.length > 1 ? `${characterById(w.characterId).name} venceu` : 'Derrota';
+                sound = humans.length > 1 ? 'draw' : 'lose';
+            }
+            sub = `${SLOT_STYLES[w.slot].glyph} ${w.name} foi o último de pé.`;
+        }
+        else if (result.kind === 'draw')
+        {
+            sub = result.reason === 'timeout' ? 'O tempo acabou com mais de um lutador de pé.' : 'Ninguém ficou de pé.';
+        }
+        else
+        {
+            title = humans.length > 1 ? 'Vocês caíram!' : 'Você caiu!';
+            sub = `De pé: ${result.survivors.map((id) => s.fighters[id].name).join(', ')}.`;
+            sound = 'lose';
+        }
+        this.sfx.play(sound);
+
+        const order = [...s.fighters].sort((a, b) =>
+        {
+            if (a.alive !== b.alive) return a.alive ? -1 : 1;
+            return (b.eliminatedAtMs ?? 0) - (a.eliminatedAtMs ?? 0);
+        });
+        $('#result-list').innerHTML = order.map((f) =>
+        {
+            const st = SLOT_STYLES[f.slot];
+            const who = f.kind === 'human' ? characterById(f.characterId).name : 'bot';
+            const where = f.alive
+                ? (result.kind === 'win' && result.winnerId === f.id ? 'Venceu' : 'De pé')
+                : `✖ Atingido em ${cellName(f.hitCell!.x, f.hitCell!.y)} · ${clock(f.eliminatedAtMs ?? 0)}`;
+            return `<li style="--c:${st.color}"><span class="sym" aria-label="${st.label}">${st.glyph}</span><b>${f.name}</b><small>${who}</small><span class="where">${where}</span></li>`;
+        }).join('');
+
+        this.drawResultMap(session);
+        $('#result-h').textContent = title;
+        $('#result-sub').textContent = sub;
+        $('#ov-result').hidden = false;
+        $('#result-h').focus();
+        // Pequena espera antes de focar a revanche: evita que Enter/Espaço segurados disparem o botão.
+        this.later(600, () => { if (!$('#ov-result').hidden) $('#btn-rematch').focus(); });
+    }
+
+    /** Minimapa do resultado: estado final da grade + ✖ na cor de quem caiu. */
+    private drawResultMap (session: Session): void
+    {
+        const cv = $<HTMLCanvasElement>('#result-map');
+        const ctx = cv.getContext('2d');
+        if (!ctx) return;
+        const g = session.state.grid;
+        const k = 10;
+        cv.width = g.cols * k;
+        cv.height = g.rows * k;
+        g.tiles.forEach((t, i) =>
+        {
+            ctx.fillStyle = g.glyphs[i] === '=' ? '#a8743f' : TILE_COLORS[t];
+            ctx.fillRect((i % g.cols) * k, Math.floor(i / g.cols) * k, k, k);
+        });
+        for (const f of session.state.fighters)
+        {
+            const st = SLOT_STYLES[f.slot];
+            const c = f.hitCell ?? { x: f.x, y: f.y };
+            const x = c.x * k;
+            const y = c.y * k;
+            if (f.hitCell)
+            {
+                ctx.lineWidth = 4;
+                ctx.strokeStyle = '#14101e';
+                ctx.beginPath(); ctx.moveTo(x + 1, y + 1); ctx.lineTo(x + k - 1, y + k - 1); ctx.moveTo(x + k - 1, y + 1); ctx.lineTo(x + 1, y + k - 1); ctx.stroke();
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = st.color;
+                ctx.stroke();
+            }
+            else
+            {
+                ctx.fillStyle = '#14101e';
+                ctx.beginPath(); ctx.arc(x + k / 2, y + k / 2, k / 2, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = st.color;
+                ctx.beginPath(); ctx.arc(x + k / 2, y + k / 2, k / 2 - 1.5, 0, Math.PI * 2); ctx.fill();
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // HUD
+
+    private renderHud (): void
+    {
+        const s = this.session?.state;
+        if (!s) return;
+        $('#hud-players').innerHTML = s.fighters.map((f) =>
+        {
+            const st = SLOT_STYLES[f.slot];
+            const who = f.kind === 'human' ? '' : ` <span class="who">bot</span>`;
+            const name = f.kind === 'human' ? f.name : characterById(f.characterId).name;
+            return `<li class="chip${f.alive ? '' : ' out'}" style="--c:${st.color}" aria-label="${name}, ${st.label}${f.alive ? '' : ', fora'}">` +
+                `<span class="sym" aria-hidden="true">${st.glyph}</span>${name}${who}</li>`;
+        }).join('');
+        this.renderTimer();
+    }
+
+    private renderTimer (): void
+    {
+        const s = this.session?.state;
+        if (!s) return;
+        const sec = Math.ceil(s.timeLeftMs / 1000);
+        if (sec === this.lastSecond) return;
+        if (this.lastSecond !== -1 && sec <= 5 && sec > 0 && this.phase === 'playing') this.sfx.play('tick');
+        this.lastSecond = sec;
+        const t = $('#hud-timer');
+        t.textContent = clock(s.timeLeftMs);
+        t.classList.toggle('low', sec <= 10);
+    }
+
+    private tickHud = (): void =>
+    {
+        if (this.phase !== 'playing') return;
+        this.renderTimer();
+        requestAnimationFrame(this.tickHud);
+    };
+
+    private renderHint (): void
+    {
+        let hint: string;
+        if (document.documentElement.classList.contains('coarse-only')) hint = 'Segure o direcional e toque ● para soltar a esfera. Fuja do raio!';
+        else if (this.config.mode === 'local') hint = 'J1: WASD + Espaço · J2: Setas + Enter · Esc pausa · M som';
+        else hint = 'WASD ou setas movem · Espaço ou Enter solta a esfera · Esc pausa · M som';
+        $('#hint').textContent = hint;
+    }
+
+    private banner (text: string | null, small?: string): void
+    {
+        const b = $('#banner');
+        if (!text) { b.hidden = true; return; }
+        b.innerHTML = small ? `${text}<small>${small}</small>` : text;
+        b.hidden = false;
+        // Reinicia a animação de entrada.
+        b.style.animation = 'none';
+        void b.offsetWidth;
+        b.style.animation = '';
+    }
+
+    // ------------------------------------------------------------------
+    // Apoio a testes automatizados (somente leitura + velocidade).
+
+    private exposeDebug (): void
+    {
+        const w = window as unknown as Record<string, unknown>;
+        w.__arena = {
+            snapshot: () =>
+            {
+                const s = this.session?.state;
+                return {
+                    screen: this.screen,
+                    phase: this.phase,
+                    timeLeftMs: s?.timeLeftMs,
+                    result: s?.result ?? null,
+                    bombs: s?.bombs.length ?? 0,
+                    fighters: s?.fighters.map((f) => ({ id: f.id, kind: f.kind, alive: f.alive, x: f.x, y: f.y, tx: f.tx, ty: f.ty, hitCell: f.hitCell })) ?? [],
+                    missingArt: this.game?.registry.get('missing-art') ?? null,
+                };
+            },
+            setSpeed: (n: number) => { if (this.session) this.session.speed = Math.min(20, Math.max(0.25, n)); },
+        };
+    }
+}

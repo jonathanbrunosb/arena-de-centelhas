@@ -1,0 +1,14 @@
+; Arquipélago das Marés — 15 × 11
+; Ilhas ligadas por pontes estreitas (=). Água (~) bloqueia a passagem,
+; mas o raio atravessa: dá para atingir quem está do outro lado do canal.
+###############
+#1.+.~~~~~.+.2#
+#.#+.=+.+=.+#.#
+#..+.~.+.~.+..#
+#~=~~~+.+~~~=~#
+#~=~~+.#.+~~=~#
+#~=~~~+.+~~~=~#
+#..+.~.+.~.+..#
+#.#+.=+.+=.+#.#
+#3.+.~~~~~.+.4#
+###############

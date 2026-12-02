@@ -1,0 +1,31 @@
+{
+  "name": "arena-de-centelhas",
+  "description": "Arena de Centelhas: jogo de arena 2D no navegador (Phaser + Vite + TypeScript).",
+  "version": "0.1.0",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite --config vite/config.dev.mjs",
+    "build": "vite build --config vite/config.prod.mjs",
+    "preview": "vite preview --config vite/config.prod.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "art": "node scripts/build-art.mjs",
+    "check": "npm run typecheck && npm test && npm run build",
+    "test:e2e": "node e2e/smoke.cjs"
+  },
+  "devDependencies": {
+    "terser": "^5.39.0",
+    "typescript": "~5.7.2",
+    "vite": "^6.3.1",
+    "vitest": "^3.2.7"
+  },
+  "dependencies": {
+    "phaser": "4.2.1"
+  },
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.19.0"
+  }
+}

@@ -1,0 +1,134 @@
+import { describe, expect, it } from 'vitest';
+import { blastCells } from '../core/blast';
+import { DIFFICULTIES, type Difficulty } from '../core/bot';
+import { idx, isWalkable, tileAt, type ArenaGrid } from '../core/grid';
+import { RULES, msPerTile } from '../core/rules';
+import { createRunner } from '../core/runner';
+import { DIRS, DIR_VEC, type Cell } from '../core/types';
+import { ARENAS, arenaGrid } from './arenas';
+import { CHARACTERS } from './characters';
+
+function neighbors (c: Cell): Cell[]
+{
+    return DIRS.map((d) => ({ x: c.x + DIR_VEC[d].x, y: c.y + DIR_VEC[d].y }));
+}
+
+/** Busca em largura; `passable` decide quais casas podem ser atravessadas. */
+function bfs (g: ArenaGrid, from: Cell, passable: (c: Cell) => boolean): Map<number, number>
+{
+    const dist = new Map<number, number>([[idx(g, from.x, from.y), 0]]);
+    const queue = [from];
+    while (queue.length)
+    {
+        const c = queue.shift()!;
+        const d = dist.get(idx(g, c.x, c.y))!;
+        for (const n of neighbors(c))
+        {
+            const k = idx(g, n.x, n.y);
+            if (dist.has(k) || !passable(n)) continue;
+            dist.set(k, d + 1);
+            queue.push(n);
+        }
+    }
+    return dist;
+}
+
+describe.each(ARENAS.map((a) => [a.id]))('arena %s', (id) =>
+{
+    const g = arenaGrid(id);
+
+    it(`tem ${RULES.cols}×${RULES.rows}, moldura fechada e quatro inícios em piso`, () =>
+    {
+        expect(g.cols).toBe(RULES.cols);
+        expect(g.rows).toBe(RULES.rows);
+        for (let x = 0; x < g.cols; x++)
+        {
+            expect(tileAt(g, x, 0)).toBe('wall');
+            expect(tileAt(g, x, g.rows - 1)).toBe('wall');
+        }
+        for (let y = 0; y < g.rows; y++)
+        {
+            expect(tileAt(g, 0, y)).toBe('wall');
+            expect(tileAt(g, g.cols - 1, y)).toBe('wall');
+        }
+        expect(g.spawns).toHaveLength(4);
+        for (const s of g.spawns) expect(tileAt(g, s.x, s.y)).toBe('floor');
+    });
+
+    it('cada início tem duas saídas livres', () =>
+    {
+        for (const s of g.spawns)
+        {
+            const free = neighbors(s).filter((n) => isWalkable(tileAt(g, n.x, n.y)));
+            expect(free.length, `início ${s.x},${s.y}`).toBeGreaterThanOrEqual(2);
+        }
+    });
+
+    it('de cada início dá para soltar a esfera e escapar antes da detonação', () =>
+    {
+        const limit = Math.floor(RULES.fuseMs / msPerTile(RULES)) - 1; // folga de uma casa
+        for (const s of g.spawns)
+        {
+            const danger = new Set(blastCells(g, { id: 0, ...s, range: RULES.range }).cells.map((c) => idx(g, c.x, c.y)));
+            const dist = bfs(g, s, (c) => isWalkable(tileAt(g, c.x, c.y)));
+            const safe = [...dist].filter(([k, d]) => !danger.has(k) && d <= limit);
+            expect(safe.length, `início ${s.x},${s.y}`).toBeGreaterThan(0);
+        }
+    });
+
+    it('todas as áreas se conectam depois de abrir os blocos', () =>
+    {
+        const open = (c: Cell) => ['floor', 'block'].includes(tileAt(g, c.x, c.y));
+        const dist = bfs(g, g.spawns[0], open);
+        for (let y = 0; y < g.rows; y++)
+        {
+            for (let x = 0; x < g.cols; x++)
+            {
+                if (open({ x, y })) expect(dist.has(idx(g, x, y)), `casa ${x},${y}`).toBe(true);
+            }
+        }
+    });
+
+    it('rodadas só com bots terminam dentro do tempo, sem erros', () =>
+    {
+        for (const difficulty of Object.keys(DIFFICULTIES) as Difficulty[])
+        {
+            for (let seed = 1; seed <= 4; seed++)
+            {
+                const r = createRunner(g, CHARACTERS.map((c) => ({ characterId: c.id, name: c.name, kind: 'bot' as const })), { seed, difficulty });
+                let blocks = 0;
+                let guard = 0;
+                while (!r.state.over && guard++ < 10_000) blocks += r.step(RULES.stepMs, []).filter((e) => e.type === 'block-destroyed').length;
+                expect(r.state.over).toBe(true);
+                expect(r.state.elapsedMs).toBeLessThanOrEqual(RULES.matchMs + RULES.stepMs);
+                expect(blocks).toBeGreaterThan(0);
+            }
+        }
+    });
+});
+
+describe('primeira rodada: um humano e um bot', () =>
+{
+    it('termina com resultado válido', () =>
+    {
+        const r = createRunner(arenaGrid('patio'), [
+            { characterId: 'lume', name: 'Você', kind: 'human' },
+            { characterId: 'nix', name: 'Bot', kind: 'bot' },
+        ], { seed: 3 });
+        while (!r.state.over) r.step(RULES.stepMs, []);
+        expect(['win', 'draw']).toContain(r.state.result?.kind);
+    });
+});
+
+describe('arenas jogam de forma diferente', () =>
+{
+    it('arquipélago tem água (raio atravessa, passagem não) e pátio não', () =>
+    {
+        const water = (id: string) => arenaGrid(id).tiles.filter((t) => t === 'water').length;
+        expect(water('arquipelago')).toBeGreaterThan(10);
+        expect(water('patio')).toBe(0);
+        const g = arenaGrid('arquipelago');
+        const cells = blastCells(g, { id: 0, x: 4, y: 3, range: 2 }).cells;
+        expect(cells.some((c) => c.x === 6 && c.y === 3)).toBe(true); // cruzou o canal em (5,3)
+    });
+});
