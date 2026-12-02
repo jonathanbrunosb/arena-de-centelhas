@@ -230,15 +230,19 @@ async function mobile (browser, name, device)
     await sleep(320);
     await touchAt(cdp, 'touchStart', [hold, { x: bomb.x, y: bomb.y, id: 2 }]);
     await sleep(60);
-    await touchAt(cdp, 'touchEnd', [hold]); // solta só a esfera
+    // No CDP, touchEnd recebe o ponto que termina: solta só o dedo da esfera.
+    await touchAt(cdp, 'touchEnd', [{ x: bomb.x, y: bomb.y, id: 2 }]);
     const s1 = await snap(page);
     await sleep(350);
     const s2 = await snap(page);
+    // A direção continua acionada no direcional (independe de bots fecharem o caminho).
+    const stillHeld = await page.$eval('#pad .pad-arm.right', (e) => e.classList.contains('on'));
     await touchAt(cdp, 'touchEnd', []);
     const f0 = s0.fighters[0]; const f1 = s1.fighters[0]; const f2 = s2.fighters[0];
     record(t.profile, 'segurar direção move', f1.x !== f0.x || f1.tx !== f0.tx, `${f0.x}→${f1.x}`);
     record(t.profile, 'segundo dedo solta a esfera sem soltar a direção', s1.bombs >= 1);
-    record(t.profile, 'soltar um dedo preserva o outro (continua andando)', f2.x > f1.x || f2.tx > f1.tx || !f2.alive, `${f1.x},${f1.tx} → ${f2.x},${f2.tx}`);
+    record(t.profile, 'soltar um dedo preserva o outro (direção segue acionada)', stillHeld,
+        `direita acionada: ${stillHeld}; ${f1.x},${f1.tx} → ${f2.x},${f2.tx}`);
 
     // Rotação durante a partida.
     const before = await snap(page);
