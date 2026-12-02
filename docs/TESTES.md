@@ -1,3 +1,16 @@
+# Relatório de testes — versão 0.4.0 (02/12/2026)
+
+Vingança dos eliminados na dupla.
+
+- **Automatizados (Vitest): 108/108** — +5: volta da moldura contínua e sem cantos; humano eliminado vira
+  espírito na borda mais próxima (bot não; sem a opção, ninguém); andar pela borda e virar nas quinas;
+  arremesso só depois da espera, intervalo respeitado e derrubada creditada como vingança; sem casa livre
+  na linha, não arremessa nem gasta a vez.
+- **Navegador: 95/95** — +5 no perfil *dupla: vingança* (espírito na borda, placar e faixa avisam, anda
+  com as teclas do jogador, arremessa e recarrega, 0 erros no console).
+
+---
+
 # Relatório de testes — versão 0.3.0 integrada à `main` (02/12/2026)
 
 Integração com as novas arenas (Ilha da Lagoa, Platôs Esmeralda, Templo Violeta, Arena do Torneio),

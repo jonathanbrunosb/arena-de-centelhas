@@ -442,3 +442,7 @@ html.coarse-only .desktop-only { display: none; }
     opacity: 0.85;
 }
 #scr-title .title-card { position: relative; z-index: 1; }
+
+/* Vingança: o eliminado segue jogando na borda */
+.chip.out.ghost { opacity: 0.85; text-decoration: none; border-style: dashed; }
+.chip .gh { font-size: 0.8rem; }

@@ -88,9 +88,24 @@ a morte súbita agora também encurta o pavio das esferas soltas nela (`suddenDe
 mais difícil e o duelo final se resolve. O aviso "A arena se fecha e o pavio encurta" aparece na faixa.
 Lacuna: Ilha e Templo ainda empatam em ~40% das rodadas só de bots (bots separados pelo centro).
 
+## 2d. Vingança dos eliminados (0.4.0)
+
+Item 4 do backlog. Na dupla, o humano eliminado vira espírito na moldura da arena (volta completa,
+sem os cantos), anda com as próprias teclas e arremessa uma esfera de alcance base para a casa livre
+mais distante até 3 casas para dentro. Intervalo de 5 s, primeira vez 1,5 s após cair. Espíritos são
+intocáveis e não voltam; derrubadas contam e saem como "(vingança)". Tudo na simulação
+(`stepGhosts` em `src/core/match.ts`), então é determinístico e testado; bots já desviam dessas
+esferas porque entram no mesmo mapa de perigo. Parâmetros em `src/core/rules.ts` (`revenge*`, `ghostStepMs`).
+
+Por que importa: na dupla com bots, um jogador costumava cair nos primeiros 10–20 s e ficar o resto
+da rodada parado. Agora ele continua influenciando a partida (e pode decidir quem vence).
+
+Próximo passo possível, deixado de fora de propósito: **voltar à arena** ao derrubar alguém com a
+esfera da vingança. Aumenta a emoção, mas muda o resultado da rodada e pede teste com jogadores reais.
+
 ## 3. Backlog priorizado (o que ainda falta)
 
-Itens 1, 2, 3 e 8 entregues na 0.3.0 (seção 2b); a tabela fica como registro da priorização.
+Itens 1, 2, 3 e 8 entregues na 0.3.0 (seção 2b) e o item 4 na 0.4.0 (seção 2d); a tabela fica como registro da priorização.
 
 Pontuação ICE: Impacto × Confiança ÷ Esforço (1 a 5 cada). Esforço considera a base atual.
 

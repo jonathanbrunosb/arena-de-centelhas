@@ -69,6 +69,8 @@ export class Session
             seed,
             difficulty: config.bots,
             endWhenNoHumans: config.mode === 'solo',
+            // Dupla: quem cai continua jogando como espírito na borda.
+            revenge: config.mode === 'local',
         });
     }
 

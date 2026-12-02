@@ -49,7 +49,7 @@ export class App
     private lastSecond = -1;
     /** Derrubadas por lutador na rodada atual (para o resultado). */
     private kills: number[] = [];
-    private lastHits = new Map<number, { cause: HitCause; by: number | null }>();
+    private lastHits = new Map<number, { cause: HitCause; by: number | null; revenge: boolean }>();
     private stats: Stats = load('stats', { ...EMPTY_STATS });
     /** Desafio do dia em andamento (null = partida montada pelo jogador). */
     private daily: DailyChallenge | null = null;
@@ -479,7 +479,7 @@ export class App
                 case 'explosion': this.sfx.play('boom'); break;
                 case 'eliminated':
                     this.sfx.play('out');
-                    this.lastHits.set(e.fighterId, { cause: e.cause, by: e.by });
+                    this.lastHits.set(e.fighterId, { cause: e.cause, by: e.by, revenge: !!e.revenge });
                     if (e.by !== null && e.by !== e.fighterId) this.kills[e.by] = (this.kills[e.by] ?? 0) + 1;
                     this.renderHud();
                     break;
@@ -493,6 +493,18 @@ export class App
                     this.later(1800, () => { if (this.phase === 'playing') this.banner(null); });
                     break;
                 case 'cell-closed': this.sfx.play('thud'); break;
+                case 'ghost-joined':
+                {
+                    const f = this.session?.state.fighters[e.fighterId];
+                    if (!f || this.session?.state.over) break;
+                    this.sfx.play('ghost');
+                    const keys = e.fighterId === 0 ? 'WASD anda pela borda · Espaço arremessa' : 'Setas andam pela borda · Enter arremessa';
+                    this.banner(`${f.name}: vingança!`, keys);
+                    this.later(2200, () => { if (this.phase === 'playing') this.banner(null); });
+                    this.renderHud();
+                    break;
+                }
+                case 'revenge-throw': this.sfx.play('whoosh'); break;
                 case 'match-over': this.finish(e.result); break;
                 default: break;
             }
@@ -589,7 +601,7 @@ export class App
         if (ev.by === null) return 'Atingido';
         if (ev.by === id) return 'Pela própria esfera';
         const o = session.state.fighters[ev.by];
-        return `Por ${o.kind === 'human' ? o.name : characterById(o.characterId).name}`;
+        return `Por ${o.kind === 'human' ? o.name : characterById(o.characterId).name}${ev.revenge ? ' (vingança)' : ''}`;
     }
 
     /** Solo: sequência de vitórias e recorde (guardados no aparelho). */
@@ -756,10 +768,11 @@ export class App
             const who = f.kind === 'human' ? '' : ` <span class="who">bot</span>`;
             const name = f.kind === 'human' ? f.name : characterById(f.characterId).name;
             const pw = f.alive ? this.powerText(f) : null;
+            const ghost = !f.alive && s.ghosts.has(f.id);
             // Em telas estreitas só o rosto (retrato + cor + símbolo) aparece; o nome fica no aria-label.
-            return `<li class="chip${f.alive ? '' : ' out'}" style="--c:${st.color}" aria-label="${name}, ${st.label}${f.alive ? '' : ', fora'}${pw ? `, ${pw.label}` : ''}">` +
+            return `<li class="chip${f.alive ? '' : ' out'}${ghost ? ' ghost' : ''}" style="--c:${st.color}" aria-label="${name}, ${st.label}${f.alive ? '' : ghost ? ', na vingança' : ', fora'}${pw ? `, ${pw.label}` : ''}">` +
                 `<span class="face" aria-hidden="true"><img src="${BASE_URL}assets/fighters/${f.characterId}-retrato.png" alt="" /></span>` +
-                `<span class="sym" aria-hidden="true">${st.glyph}</span><span class="nm">${name}</span>${who}${pw ? pw.html : ''}</li>`;
+                `<span class="sym" aria-hidden="true">${st.glyph}</span><span class="nm">${name}</span>${who}${pw ? pw.html : ''}${ghost ? ' <span class="gh" aria-hidden="true">👻</span>' : ''}</li>`;
         }).join('');
         this.renderTimer();
     }
@@ -805,7 +818,7 @@ export class App
         let hint: string;
         const items = 'Itens dos blocos: ✦ alcance · ● +1 esfera · » velocidade';
         if (document.documentElement.classList.contains('coarse-only')) hint = `Segure o direcional e toque no botão da esfera para soltá-la. ${items}`;
-        else if (this.active.mode === 'local') hint = `J1: WASD + Espaço · J2: Setas + Enter · Esc pausa · ${items}`;
+        else if (this.active.mode === 'local') hint = `J1: WASD + Espaço · J2: Setas + Enter · quem cai volta na borda e arremessa esferas · ${items}`;
         else hint = `WASD ou setas movem · Espaço ou Enter solta a esfera · Esc pausa · ${items}`;
         $('#hint').textContent = hint;
     }
@@ -842,6 +855,7 @@ export class App
                     missingArt: this.game?.registry.get('missing-art') ?? null,
                     cameraZoom: this.game?.scene.getScene('arena')?.cameras?.main?.zoom ?? null,
                     daily: this.daily?.key ?? null,
+                    ghosts: s ? [...s.ghosts.values()].map((g) => ({ id: g.fighterId, cell: s.track[g.k], cooldownMs: g.cooldownMs })) : [],
                 };
             },
             setSpeed: (n: number) => { if (this.session) this.session.speed = Math.min(20, Math.max(0.25, n)); },

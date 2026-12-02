@@ -107,6 +107,10 @@ export class ArenaScene extends Phaser.Scene
     /** Câmera lenta da última queda: fração da velocidade visual (1 = normal). */
     private slow = 1;
     private lastHit: { x: number; y: number } | null = null;
+    /** Espíritos da vingança (dupla), por id do lutador. */
+    private ghosts = new Map<number, { sprite: Phaser.GameObjects.Sprite; ring: Phaser.GameObjects.Graphics; badge: Phaser.GameObjects.Graphics; px: number; py: number }>();
+    /** Esferas arremessadas que ainda estão no ar: id → origem do arco. */
+    private throws = new Map<number, { x: number; y: number }>();
 
     constructor ()
     {
@@ -126,6 +130,8 @@ export class ArenaScene extends Phaser.Scene
         this.views = [];
         this.slow = 1;
         this.lastHit = null;
+        this.ghosts = new Map();
+        this.throws = new Map();
     }
 
     create (): void
@@ -289,6 +295,8 @@ export class ArenaScene extends Phaser.Scene
                 case 'item-picked': this.burst(e.x, e.y, ITEM_COLORS[e.kind], 'up'); break;
                 case 'item-burned': this.burst(e.x, e.y, 0x8a7a99, 'out'); break;
                 case 'cell-closed': this.closeCell(e.x, e.y); break;
+                case 'ghost-joined': this.addGhost(e.fighterId); break;
+                case 'revenge-throw': this.throws.set(e.bombId, { x: e.fromX, y: e.fromY }); break;
                 case 'sudden-death':
                     if (!REDUCED_MOTION) this.cameras.main.flash(250, 255, 60, 60);
                     break;
@@ -335,6 +343,97 @@ export class ArenaScene extends Phaser.Scene
         // Anel de impacto que se expande devagar.
         const ring = this.add.circle(cx, cy, 4).setStrokeStyle(1, 0xffffff, 1).setDepth(depthFor(c.y, 9));
         this.tweens.add({ targets: ring, scale: 4, alpha: 0, duration: 420, onComplete: () => ring.destroy() });
+    }
+
+    /** Vingança: o eliminado reaparece translúcido na moldura, com o símbolo da sua cor. */
+    private addGhost (id: number): void
+    {
+        const f = this.session.state.fighters[id];
+        const style = SLOT_STYLES[f.slot];
+        const sprite = this.add.sprite(0, 0, fighterKey(f.characterId), 0).setOrigin(0.5, 1).setScale(1 / ZOOM)
+            .setAlpha(0).setTint(0xbfe6ff).setDepth(depthFor(this.session.state.grid.rows, 1));
+        const ring = this.add.graphics().setDepth(depthFor(this.session.state.grid.rows, 0));
+        const badge = this.add.graphics().setDepth(depthFor(this.session.state.grid.rows, 2));
+        drawSymbol(badge, style, 5);
+        const g = this.session.state.ghosts.get(id);
+        const c = g ? this.session.state.track[g.k] : { x: f.x, y: f.y };
+        const px = c.x * TILE + TILE / 2;
+        const py = c.y * TILE + TILE / 2;
+        this.ghosts.set(id, { sprite, ring, badge, px, py });
+        this.tweens.add({ targets: sprite, alpha: 0.85, duration: REDUCED_MOTION ? 0 : 500, delay: REDUCED_MOTION ? 0 : 500 });
+    }
+
+    private syncGhosts (): void
+    {
+        const s = this.session.state;
+        for (const [id, v] of this.ghosts)
+        {
+            const g = s.ghosts.get(id);
+            if (!g) continue;
+            const c = s.track[g.k];
+            const tx = c.x * TILE + TILE / 2;
+            const ty = c.y * TILE + TILE / 2;
+            // Desliza até a casa da borda (o estado anda casa a casa).
+            const a = REDUCED_MOTION ? 1 : 0.35;
+            v.px += (tx - v.px) * a;
+            v.py += (ty - v.py) * a;
+            const bob = REDUCED_MOTION ? 0 : Math.sin(this.clock / 260 + id) * 1.5;
+            const feet = v.py + 6 + bob;
+            v.sprite.setPosition(v.px, feet);
+            // Na borda de cima o símbolo iria para fora da tela: fica abaixo dos pés.
+            v.badge.setPosition(v.px, c.y === 0 ? feet + 5 : feet - FIGHTER_WORLD - 2);
+            const ready = g.cooldownMs <= 0 && !s.over;
+            const fv = { x: Math.sign(c.x === 0 ? 1 : c.x === s.grid.cols - 1 ? -1 : 0), y: Math.sign(c.y === 0 ? 1 : c.y === s.grid.rows - 1 ? -1 : 0) };
+            v.ring.clear();
+            if (ready)
+            {
+                // Vez pronta: seta pulsando para dentro da arena.
+                const pulse = REDUCED_MOTION ? 1 : 0.6 + 0.4 * Math.sin(this.clock / 120);
+                const color = SLOT_STYLES[s.fighters[id].slot].colorNum;
+                v.ring.lineStyle(1.5, color, pulse);
+                v.ring.strokeCircle(v.px, v.py, 7);
+                const ax = v.px + fv.x * 10;
+                const ay = v.py + fv.y * 10;
+                v.ring.fillStyle(color, pulse);
+                v.ring.fillTriangle(ax + fv.x * 3, ay + fv.y * 3, ax - fv.y * 3, ay + fv.x * 3, ax + fv.y * 3, ay - fv.x * 3);
+            }
+            else if (!s.over)
+            {
+                // Recarregando: arco que se completa até a próxima vez.
+                const frac = 1 - Math.max(0, g.cooldownMs) / s.rules.revengeCooldownMs;
+                v.ring.lineStyle(1, 0xffffff, 0.45);
+                v.ring.beginPath();
+                v.ring.arc(v.px, v.py, 7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.02, frac));
+                v.ring.strokePath();
+            }
+        }
+    }
+
+    /** Esfera de vingança voando da borda até onde cai, em arco. */
+    private arc (orb: Phaser.GameObjects.Image, shadow: Phaser.GameObjects.Image, x0: number, y0: number, x1: number, y1: number): void
+    {
+        const depth = orb.depth;
+        orb.setPosition(x0, y0).setDepth(depthFor(this.session.state.grid.rows, 3));
+        shadow.setAlpha(0);
+        const t = { p: 0 };
+        this.tweens.add({
+            targets: t,
+            p: 1,
+            duration: 280,
+            ease: 'Sine.easeIn',
+            onUpdate: () =>
+            {
+                const lift = Math.sin(Math.PI * t.p) * 14;
+                orb.setPosition(x0 + (x1 - x0) * t.p, y0 + (y1 - y0) * t.p - lift);
+                shadow.setPosition(x0 + (x1 - x0) * t.p, y0 + (y1 - y0) * t.p + 6).setAlpha(t.p);
+            },
+            onComplete: () =>
+            {
+                orb.setPosition(x1, y1).setDepth(depth);
+                shadow.setPosition(x1, y1 + 6).setAlpha(1);
+                if (!REDUCED_MOTION) this.cameras.main.shake(70, 0.003);
+            },
+        });
     }
 
     /** Brilho curto: item coletado (sobe) ou queimado (espalha). */
@@ -421,6 +520,7 @@ export class ArenaScene extends Phaser.Scene
         this.syncFlames();
         this.syncItems();
         this.syncWarning();
+        this.syncGhosts();
     }
 
     private syncItems (): void
@@ -501,6 +601,12 @@ export class ArenaScene extends Phaser.Scene
                 const orb = this.add.image(cx, cy, BOMB_KEY, 0).setDepth(depthFor(b.y, 4)).setScale(1 / ZOOM);
                 view = { orb, shadow, phase: 0 };
                 this.bombs.set(b.id, view);
+                const from = this.throws.get(b.id);
+                if (from)
+                {
+                    this.throws.delete(b.id);
+                    if (!REDUCED_MOTION) this.arc(orb, shadow, from.x * TILE + TILE / 2, from.y * TILE + TILE / 2, cx, cy);
+                }
             }
             // Pulsa cada vez mais rápido conforme o pavio acaba.
             const left = Math.max(0, b.fuseMs) / fuse;

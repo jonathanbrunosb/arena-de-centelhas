@@ -9,6 +9,7 @@ export interface RunnerOptions {
     difficulty?: Difficulty;
     endWhenNoHumans?: boolean;
     rules?: Partial<Rules>;
+    revenge?: boolean;
 }
 
 /** Junta a partida e os bots locais; humanos entram pelo mesmo formato de comando. */
@@ -21,7 +22,7 @@ export interface Runner {
 export function createRunner (grid: ArenaGrid, participants: ParticipantSpec[], options: RunnerOptions = {}): Runner
 {
     const seed = options.seed ?? 1;
-    const state = createMatch(grid, participants, { rules: options.rules, endWhenNoHumans: options.endWhenNoHumans, seed });
+    const state = createMatch(grid, participants, { rules: options.rules, endWhenNoHumans: options.endWhenNoHumans, seed, revenge: options.revenge });
     const brains = new Map<number, BotBrain>();
     for (const f of state.fighters)
     {

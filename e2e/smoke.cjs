@@ -320,6 +320,50 @@ async function mobile (browser, name, device)
 }
 
 
+/** Dupla: quem cai vira espírito na borda, anda e arremessa esferas (vingança). */
+async function revenge (browser)
+{
+    const t = await open(browser, 'dupla: vingança', { viewport: { width: 1366, height: 768 } });
+    const { page } = t;
+    await page.evaluate(() => localStorage.setItem('arena-centelhas:config', JSON.stringify({ mode: 'local', p1: 'ivo', p2: 'nacre', arena: 'coliseu', bots: 'afiado', botCount: 2 })));
+    let ghost = null;
+    for (let attempt = 0; attempt < 3 && !ghost; attempt++)
+    {
+        await page.reload({ waitUntil: 'load' });
+        await page.click('#btn-play');
+        await page.click('#btn-start');
+        await waitFor(page, (x) => x.phase === 'playing');
+        await page.evaluate(() => window.__arena.setSpeed(4));
+        const s = await waitFor(page, (x) => x.ghosts.length > 0 || x.phase === 'over', 40000, 50);
+        await page.evaluate(() => window.__arena.setSpeed(1));
+        if (s.phase !== 'over' && s.ghosts.length > 0) ghost = s.ghosts[0];
+    }
+    record(t.profile, 'humano eliminado vira espírito na borda', !!ghost && (ghost.cell.x === 0 || ghost.cell.y === 0 || ghost.cell.x === 14 || ghost.cell.y === 10 || ghost.cell.x === 10 || ghost.cell.y === 14), JSON.stringify(ghost));
+    if (!ghost) { await t.ctx.close(); return; }
+    const chip = await page.$eval('#hud-players', (el) => el.innerHTML.includes('ghost'));
+    const banner = await page.textContent('#banner');
+    record(t.profile, 'placar e faixa avisam a vingança', chip && /vingança/.test(banner || ''), banner);
+
+    const keys = ghost.id === 0 ? { a: 'KeyD', b: 'KeyS', bomb: 'Space' } : { a: 'ArrowRight', b: 'ArrowDown', bomb: 'Enter' };
+    const before = ghost.cell;
+    await page.keyboard.down(keys.a); await sleep(500); await page.keyboard.up(keys.a);
+    let g = (await snap(page)).ghosts.find((x) => x.id === ghost.id);
+    if (g && g.cell.x === before.x && g.cell.y === before.y) { await page.keyboard.down(keys.b); await sleep(500); await page.keyboard.up(keys.b); }
+    g = (await snap(page)).ghosts.find((x) => x.id === ghost.id);
+    record(t.profile, 'espírito anda pela borda com as teclas do jogador', !!g && (g.cell.x !== before.x || g.cell.y !== before.y), `${JSON.stringify(before)} → ${JSON.stringify(g && g.cell)}`);
+
+    await waitFor(page, (x) => { const h = x.ghosts.find((y) => y.id === ghost.id); return x.phase === 'over' || (h && h.cooldownMs <= 0); }, 10000, 50);
+    await page.keyboard.press(keys.bomb);
+    await sleep(120);
+    const after = await snap(page);
+    const h = after.ghosts.find((x) => x.id === ghost.id);
+    record(t.profile, 'espírito arremessa uma esfera e recarrega', after.phase === 'over' || (!!h && h.cooldownMs > 4000), `recarga ${h && Math.round(h.cooldownMs)}`);
+    await sleep(150);
+    await page.screenshot({ path: path.join(OUT, 'dupla-vinganca.png') });
+    record(t.profile, 'sem erros no console', t.errors.length === 0, t.errors.join(' | '));
+    await t.ctx.close();
+}
+
 /** Modo atração, desafio do dia, câmera lenta final e compartilhar. */
 async function engagement (browser)
 {
@@ -396,6 +440,7 @@ async function engagement (browser)
         await desktop(browser);
         await localTwo(browser);
         await engagement(browser);
+        await revenge(browser);
         await mobile(browser, 'iPhone 13 (emulado)', devices['iPhone 13']);
         await mobile(browser, 'Pixel 7 (emulado)', devices['Pixel 7']);
         await mobile(browser, 'Android estreito 320 px (emulado)', devices['Galaxy S9+']);

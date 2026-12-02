@@ -46,6 +46,14 @@ export interface Rules {
     suddenDeathRings: number;
     /** Fração do pavio durante a morte súbita (1 = igual ao normal). */
     suddenDeathFuse: number;
+    /** Vingança (dupla): intervalo entre arremessos do eliminado. */
+    revengeCooldownMs: number;
+    /** Vingança: espera antes do primeiro arremesso. */
+    revengeFirstMs: number;
+    /** Vingança: distância máxima do arremesso, em casas, da borda para dentro. */
+    revengeThrow: number;
+    /** Vingança: tempo para andar uma casa pela borda. */
+    ghostStepMs: number;
 }
 
 export const RULES: Readonly<Rules> = Object.freeze({
@@ -67,6 +75,10 @@ export const RULES: Readonly<Rules> = Object.freeze({
     suddenDeathMs: 30_000,
     suddenDeathRings: 3,
     suddenDeathFuse: 0.55,
+    revengeCooldownMs: 5_000,
+    revengeFirstMs: 1_500,
+    revengeThrow: 3,
+    ghostStepMs: 140,
 });
 
 export function msPerTile (rules: Rules): number
