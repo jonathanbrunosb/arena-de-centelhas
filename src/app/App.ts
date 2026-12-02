@@ -243,7 +243,14 @@ export class App
     {
         // Áudio só depois de uma interação (Safari/Chrome móveis).
         const unlock = () => this.sfx.unlock();
-        const refreshArena = () => { if (this.game && this.fitCanvas) this.fitCanvas(this.game, $('#arena-host')); };
+        // Mudanças de tamanho chegam em rajadas (barra do navegador animando, rotação):
+        // espera a tela assentar e refaz o enquadramento uma vez só.
+        let fitTimer = 0;
+        const refreshArena = () =>
+        {
+            window.clearTimeout(fitTimer);
+            fitTimer = window.setTimeout(() => { if (this.game && this.fitCanvas) this.fitCanvas(this.game, $('#arena-host')); }, 150);
+        };
         window.addEventListener('pointerdown', unlock, { capture: true });
         // Notebook com tela sensível ao toque: mostra os controles no primeiro toque.
         window.addEventListener('pointerdown', (e) =>
@@ -1135,7 +1142,7 @@ export class App
     {
         let hint: string;
         const items = 'Itens dos blocos: ✦ alcance · ● +1 esfera · » velocidade';
-        if (document.documentElement.classList.contains('coarse-only')) hint = `Segure o direcional e toque no botão da esfera para soltá-la. ${items}`;
+        if (document.documentElement.classList.contains('coarse-only')) hint = 'Arraste a bolinha para mover · toque na esfera';
         else if (this.active.mode === 'local') hint = `J1: WASD + Espaço · J2: Setas + Enter · quem cai volta na borda e arremessa esferas · ${items}`;
         else hint = `WASD ou setas movem · Espaço ou Enter solta a esfera · Esc pausa · ${items}`;
         if (this.padIndexes.length > 0) hint = `🎮 Direcional ou analógico move · A solta a esfera · Start pausa · ${items}`;
@@ -1173,6 +1180,7 @@ export class App
                     fighters: s?.fighters.map((f) => ({ id: f.id, characterId: f.characterId, kind: f.kind, alive: f.alive, x: f.x, y: f.y, tx: f.tx, ty: f.ty, hitCell: f.hitCell })) ?? [],
                     missingArt: this.game?.registry.get('missing-art') ?? null,
                     cameraZoom: this.game?.scene.getScene('arena')?.cameras?.main?.zoom ?? null,
+                    fits: this.game?.registry.get('fits') ?? 0,
                     cameraFx: ((c) => !!c && (c.shakeEffect.isRunning || c.flashEffect.isRunning))(this.game?.scene.getScene('arena')?.cameras?.main),
                     daily: this.daily?.key ?? null,
                     series: this.series ? { bestOf: this.series.bestOf, wins: this.series.wins, played: this.series.played, champion: this.series.champion } : null,

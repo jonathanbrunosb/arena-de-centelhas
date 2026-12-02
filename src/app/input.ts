@@ -23,6 +23,28 @@ const P2_KEYS: Record<string, Dir | 'bomb'> = {
     ArrowUp: 'up', ArrowLeft: 'left', ArrowDown: 'down', ArrowRight: 'right', Enter: 'bomb', NumpadEnter: 'bomb',
 };
 
+/** Quanto a bolinha anda, em fração do raio da base. */
+const STICK_TRAVEL = 0.42;
+/** Zona morta, em fração do raio: toques leves no meio não movem. */
+const STICK_DEAD = 0.22;
+/** Histerese: para trocar de eixo, o outro eixo precisa ser este tanto maior. */
+const STICK_HYSTERESIS = 1.35;
+
+/**
+ * Direção do joystick a partir do deslocamento do polegar. Fora da zona morta, vale o
+ * eixo dominante; perto da diagonal, mantém o eixo anterior (sem ficar alternando).
+ */
+export function stickDir (dx: number, dy: number, radius: number, prev: Dir | null): Dir | null
+{
+    if (Math.hypot(dx, dy) < radius * STICK_DEAD) return null;
+    const ax = Math.abs(dx);
+    const ay = Math.abs(dy);
+    const horizontal = (prev === 'left' || prev === 'right')
+        ? ay < ax * STICK_HYSTERESIS
+        : (prev === 'up' || prev === 'down') ? ax >= ay * STICK_HYSTERESIS : ax > ay;
+    return horizontal ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+}
+
 export class InputHub
 {
     readonly slots: SlotState[] = [0, 1].map(() => ({ held: [], touchDir: null, padDir: null, bombQueued: false }));
@@ -105,17 +127,21 @@ export class InputHub
         this.padEl = pad;
         this.bombEl = bomb;
 
+        // Joystick de bolinha: a bola segue o polegar (até a borda) e a direção vem do vetor.
+        const knob = pad.querySelector<HTMLElement>('.stick-knob');
+        let center = { x: 0, y: 0, radius: 1 };
         const padMove = (e: PointerEvent) =>
         {
             if (e.pointerId !== this.padPointer) return;
             e.preventDefault();
-            const r = pad.getBoundingClientRect();
-            const dx = e.clientX - (r.left + r.width / 2);
-            const dy = e.clientY - (r.top + r.height / 2);
-            const dead = r.width * 0.12;
-            let dir: Dir | null = null;
-            if (Math.hypot(dx, dy) > dead) dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+            const dx = e.clientX - center.x;
+            const dy = e.clientY - center.y;
+            const prev = this.slots[0].touchDir;
+            const dir = stickDir(dx, dy, center.radius, prev);
+            const k = Math.min(1, (center.radius * STICK_TRAVEL) / Math.max(1, Math.hypot(dx, dy)));
+            if (knob) knob.style.transform = `translate(${(dx * k).toFixed(1)}px, ${(dy * k).toFixed(1)}px)`;
             this.slots[0].touchDir = this.enabled ? dir : null;
+            if (this.slots[0].touchDir !== prev && this.slots[0].touchDir) navigator.vibrate?.(6);
             this.renderPad(this.slots[0].touchDir);
         };
         const padEnd = (e: PointerEvent) =>
@@ -131,6 +157,10 @@ export class InputHub
             e.preventDefault();
             this.padPointer = e.pointerId;
             try { pad.setPointerCapture(e.pointerId); } catch { /* sem captura */ }
+            // Centro medido uma vez por toque: o layout não muda durante o arraste.
+            const r = pad.getBoundingClientRect();
+            center = { x: r.left + r.width / 2, y: r.top + r.height / 2, radius: r.width / 2 };
+            pad.classList.add('held');
             padMove(e);
         });
         pad.addEventListener('pointermove', padMove);
@@ -166,6 +196,14 @@ export class InputHub
 
     private renderPad (dir: Dir | null): void
     {
-        this.padEl?.querySelectorAll<HTMLElement>('.pad-arm').forEach((a) => a.classList.toggle('on', a.dataset.dir === dir));
+        const pad = this.padEl;
+        if (!pad) return;
+        pad.dataset.dir = dir ?? '';
+        if (this.padPointer === null)
+        {
+            pad.classList.remove('held');
+            const knob = pad.querySelector<HTMLElement>('.stick-knob');
+            if (knob) knob.style.transform = '';
+        }
     }
 }
