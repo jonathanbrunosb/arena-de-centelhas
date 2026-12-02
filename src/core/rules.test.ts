@@ -239,3 +239,16 @@ describe('depois do fim', () =>
         expect(s.flames.size).toBe(0);
     });
 });
+
+describe('número de participantes', () =>
+{
+    it('com 2 usa cantos opostos; com 3 acrescenta um canto; com 4 usa todos', async () =>
+    {
+        const { spawnOrder } = await import('./match');
+        expect(spawnOrder(2)).toEqual([0, 3]);
+        expect(spawnOrder(3)).toEqual([0, 3, 1]);
+        expect(spawnOrder(4)).toEqual([0, 1, 2, 3]);
+        const s = createMatch(OPEN, P(2));
+        expect(s.fighters.map((f) => key(f))).toEqual([key(OPEN.spawns[0]), key(OPEN.spawns[3])]);
+    });
+});

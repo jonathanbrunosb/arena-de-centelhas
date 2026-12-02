@@ -16,6 +16,13 @@ export interface MatchConfig {
     p2: string;
     arena: string;
     bots: Difficulty;
+    /** Quantidade de bots: 1 a 3 no solo, 0 a 2 com dois jogadores. */
+    botCount: number;
+}
+
+export function botRange (mode: Mode): { min: number; max: number }
+{
+    return mode === 'local' ? { min: 0, max: 2 } : { min: 1, max: 3 };
 }
 
 /**
@@ -43,7 +50,9 @@ export class Session
             [rest[i], rest[j]] = [rest[j], rest[i]];
         }
         while (rest.length < 4 - picked.length) rest.push(...CHARACTERS.map((c) => c.id));
-        const ids = [...picked, ...rest].slice(0, 4);
+        const { min, max } = botRange(config.mode);
+        const bots = Math.min(max, Math.max(min, Math.round(config.botCount ?? max)));
+        const ids = [...picked, ...rest].slice(0, this.humans + bots);
 
         const participants = ids.map((id, i) =>
         {

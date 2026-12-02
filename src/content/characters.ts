@@ -17,10 +17,10 @@ export interface CharacterDef {
 }
 
 export const CHARACTERS: readonly CharacterDef[] = [
-    { id: 'lume', name: 'Lume', tagline: 'Coque dourado, cachecol em chamas', color: '#2fb5a8' },
-    { id: 'torio', name: 'Tório', tagline: 'Elmo de chifres, barba de cobre', color: '#b8343f' },
-    { id: 'nix', name: 'Nix', tagline: 'Capuz da meia-noite, visor ciano', color: '#3b4a9c' },
-    { id: 'jandaia', name: 'Jandaia', tagline: 'Crista de penas, poncho da mata', color: '#3fa34d' },
+    { id: 'lume', name: 'Lume', tagline: 'Lutadora de cabelo em brasa e kimono turquesa', color: '#1f9e8f' },
+    { id: 'torio', name: 'Tório', tagline: 'Guerreiro de elmo de chifres e peitoral de cobre', color: '#6a1626' },
+    { id: 'nix', name: 'Nix', tagline: 'Brutamontes risonho de gorro e capa vermelha', color: '#7fd1a8' },
+    { id: 'jandaia', name: 'Jandaia', tagline: 'Alienígena de penas, crista e cauda', color: '#3fa34d' },
 ];
 
 export function characterById (id: string): CharacterDef

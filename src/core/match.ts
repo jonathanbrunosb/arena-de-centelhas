@@ -76,6 +76,17 @@ export interface MatchState {
     endWhenNoHumans: boolean;
 }
 
+/**
+ * Quais inícios usar conforme o número de participantes: com 2, cantos opostos;
+ * com 3, dois cantos opostos e mais um. Mantém distância justa entre todos.
+ */
+export function spawnOrder (count: number): number[]
+{
+    if (count === 2) return [0, 3];
+    if (count === 3) return [0, 3, 1];
+    return [0, 1, 2, 3];
+}
+
 export function createMatch (grid: ArenaGrid, participants: ParticipantSpec[], options: MatchOptions = {}): MatchState
 {
     if (participants.length < 2 || participants.length > grid.spawns.length)
@@ -86,7 +97,7 @@ export function createMatch (grid: ArenaGrid, participants: ParticipantSpec[], o
 
     const fighters: Fighter[] = participants.map((p, i) =>
     {
-        const s = grid.spawns[i];
+        const s = grid.spawns[spawnOrder(participants.length)[i]];
         return {
             id: i,
             slot: i,

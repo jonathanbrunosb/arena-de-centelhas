@@ -107,6 +107,20 @@ describe.each(ARENAS.map((a) => [a.id]))('arena %s', (id) =>
     });
 });
 
+describe('humano contra 1, 2 ou 3 bots', () =>
+{
+    it.each(ARENAS.flatMap((a) => [1, 2, 3].map((n) => [a.id, n] as const)))('%s com %i bot(s) termina com resultado válido', (id, bots) =>
+    {
+        const r = createRunner(arenaGrid(id), [
+            { characterId: 'lume', name: 'Você', kind: 'human' },
+            ...CHARACTERS.slice(1, 1 + bots).map((c) => ({ characterId: c.id, name: c.name, kind: 'bot' as const })),
+        ], { seed: 5, endWhenNoHumans: true });
+        expect(r.state.fighters).toHaveLength(1 + bots);
+        while (!r.state.over) r.step(RULES.stepMs, []);
+        expect(['win', 'draw', 'humans-out']).toContain(r.state.result?.kind);
+    });
+});
+
 describe('primeira rodada: um humano e um bot', () =>
 {
     it('termina com resultado válido', () =>

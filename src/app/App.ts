@@ -6,7 +6,7 @@ import { CHARACTERS, SLOT_STYLES, characterById } from '../content/characters';
 import { BASE_URL } from '../game/assets';
 import { Sfx } from './audio';
 import { InputHub } from './input';
-import { Session, type MatchConfig, type Mode } from './session';
+import { Session, botRange, type MatchConfig, type Mode } from './session';
 import { load, save } from './storage';
 
 type Screen = 'title' | 'setup' | 'game';
@@ -14,7 +14,7 @@ type Phase = 'idle' | 'countdown' | 'playing' | 'paused' | 'over';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 
-const DEFAULT_CONFIG: MatchConfig = { mode: 'solo', p1: 'lume', p2: 'nix', arena: 'jardim', bots: 'atento' };
+const DEFAULT_CONFIG: MatchConfig = { mode: 'solo', p1: 'lume', p2: 'nix', arena: 'jardim', bots: 'atento', botCount: 3 };
 
 const TILE_COLORS: Record<string, string> = { wall: '#5e4a6e', block: '#c46b3a', water: '#1f7fae', floor: '#d9c7a0' };
 
@@ -144,6 +144,7 @@ export class App
         set('p2', c.p2);
         set('arena', c.arena);
         set('bots', c.bots);
+        set('botCount', String(c.botCount));
         this.syncModeFields();
     }
 
@@ -156,13 +157,28 @@ export class App
             p2: v('p2') ?? CHARACTERS[1].id,
             arena: v('arena') ?? ARENAS[0].id,
             bots: (v('bots') as Difficulty) ?? 'atento',
+            botCount: Number(v('botCount') ?? 3),
         };
     }
 
     private syncModeFields (): void
     {
-        const local = this.readForm().mode === 'local';
-        $('#fs-p2').hidden = !local;
+        const form = this.readForm();
+        $('#fs-p2').hidden = form.mode !== 'local';
+
+        // Quantidade de bots válida para o modo: solo 1–3, dois jogadores 0–2.
+        const { min, max } = botRange(form.mode);
+        const radios = [...document.querySelectorAll<HTMLInputElement>('#setup-form input[name="botCount"]')];
+        for (const r of radios)
+        {
+            const n = Number(r.value);
+            r.disabled = n < min || n > max;
+            (r.closest('label') as HTMLElement).hidden = r.disabled;
+        }
+        const wanted = Math.min(max, Math.max(min, form.botCount));
+        const target = radios.find((r) => Number(r.value) === wanted);
+        if (target && !target.checked) target.checked = true;
+        $('#fs-bots').hidden = wanted === 0;
     }
 
     // ------------------------------------------------------------------

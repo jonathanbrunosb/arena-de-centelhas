@@ -32,9 +32,12 @@ aplicativo, a partida pausa e só volta com **Continuar**.
 
 ### Modos
 
-- **Solo:** você contra 3 bots (Calmos, Atentos ou Afiados — muda só o tempo de reação,
-  a margem de segurança e a vontade de atacar; as regras físicas são as mesmas de todos).
-- **Dois no teclado:** 2 pessoas no mesmo teclado + 2 bots (apenas em dispositivos com teclado).
+- **Solo:** você contra **1, 2 ou 3 bots** (escolha em "Quantos bots?"). Nível: Calmos,
+  Atentos ou Afiados — muda só o tempo de reação, a margem de segurança e a vontade de
+  atacar; as regras físicas são as mesmas de todos.
+- **Dois no teclado:** 2 pessoas no mesmo teclado + **0, 1 ou 2 bots** (apenas em
+  dispositivos com teclado).
+- Em duelos (2 lutadores) os inícios ficam em cantos opostos.
 
 ### Regras (valores iniciais, em `src/core/rules.ts`)
 
@@ -131,7 +134,9 @@ testes continuam iguais e o Phaser pode usar o JSON só para decoração.
 
 ## Roteiro de expansão
 
-- Lutadores: 4 de 8 prontos (Lume, Tório, Nix, Jandaia). Faltam 4.
+- Lutadores: 4 de 8 prontos — Lume (artista marcial de cabelo em brasa), Tório (guerreiro
+  de armadura), Nix (brutamontes risonho de capa) e Jandaia (alienígena de penas com cauda).
+  Faltam 4.
 - Arenas: 4 de 12 prontas (Jardim Orbital, Terraço Celeste, Pátio das Lanternas,
   Arquipélago das Marés). Faltam 8.
 - Arte inspirada em franquias só entra com autorização do titular (veja `CREDITS.md`).

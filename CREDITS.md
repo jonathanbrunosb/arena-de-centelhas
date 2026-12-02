@@ -5,7 +5,7 @@
 | Recurso | Arquivo(s) | Autoria | Licença |
 |---|---|---|---|
 | Código do jogo | `src/**` | Contribuidores da Arena de Centelhas | MIT (`LICENSE`) |
-| Lutadores Lume, Tório, Nix e Jandaia | `public/assets/fighters/*.png` | Originais deste projeto, gerados por `scripts/build-art.mjs` a partir de `art/fighters.mjs` | MIT |
+| Lutadores Lume, Tório, Nix e Jandaia | `public/assets/fighters/*.png` | Originais deste projeto, gerados por `scripts/build-art.mjs` a partir de `art/fighters.mjs`. Seguem arquétipos gerais de jogos de luta (artista marcial, guerreiro de armadura, brutamontes, alienígena com cauda) sem reproduzir personagens de terceiros | MIT |
 | Tilesets Jardim Orbital, Terraço Celeste, Pátio das Lanternas e Arquipélago das Marés | `public/assets/arenas/*.png` | Originais deste projeto (`art/tiles.mjs`) | MIT |
 | Esfera, raio, sombra, marca de atingido | `public/assets/fx.png` | Originais deste projeto (`art/tiles.mjs`) | MIT |
 | Ícones | `public/favicon.png`, `public/apple-touch-icon.png` | Originais deste projeto | MIT |

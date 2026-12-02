@@ -4,7 +4,7 @@ Legenda do tipo: **A** = teste automatizado (Node/Vitest) · **N** = navegador r
 automatizado (Chromium headless via Playwright) · **E** = celular **emulado** no Chromium
 (viewport, toque e multitoque via CDP) · **R** = aparelho real.
 
-## Automatizados (Vitest) — 44/44 aprovados
+## Automatizados (Vitest) — 57/57 aprovados
 
 `npm test`: bloqueio por parede · primeiro bloco destrutível · bloco atingido por dois raios ·
 reação em cadeia que volta à origem (cada esfera detona uma vez) · dano simultâneo e empate
@@ -15,7 +15,12 @@ nos três níveis · bot não solta esfera sem rota de fuga · bot solta esfera 
 validade dos inícios, saídas livres, fuga a partir do início e conectividade dos dois mapas ·
 rodadas só com bots terminando no tempo (2 arenas × 3 níveis × 4 sementes) · 1 humano × 1 bot ·
 raios se dissipam após o fim · os mesmos testes de mapa para as quatro arenas · identidade do
-Jardim Orbital (anel livre ligando os inícios) e do Terraço Celeste (dois anéis com portões em cruz).
+Jardim Orbital (anel livre ligando os inícios) e do Terraço Celeste (dois anéis com portões em cruz) ·
+inícios em cantos opostos com 2 lutadores · humano contra 1, 2 e 3 bots nas quatro arenas.
+
+No navegador também foi verificada a escolha de bots: solo oferece 1–3, dois jogadores 0–2;
+duelo começa em cantos opostos; revanche mantém a escolha; sem bots o nível fica oculto;
+no celular (iPhone 13 emulado) solo com 2 bots funciona.
 
 Simulação de 30 rodadas só com bots (nível Atentos) por arena — mostra que os mapas jogam diferente:
 

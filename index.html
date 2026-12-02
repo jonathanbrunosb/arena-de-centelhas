@@ -36,8 +36,8 @@
                 <fieldset id="fs-mode" class="group">
                     <legend>Modo</legend>
                     <div class="options row">
-                        <label class="opt"><input type="radio" name="mode" value="solo" checked /><span><b>Solo</b><small>Você contra 3 bots</small></span></label>
-                        <label class="opt" id="opt-local"><input type="radio" name="mode" value="local" /><span><b>Dois no teclado</b><small>2 pessoas + 2 bots</small></span></label>
+                        <label class="opt"><input type="radio" name="mode" value="solo" checked /><span><b>Solo</b><small>Você contra 1 a 3 bots</small></span></label>
+                        <label class="opt" id="opt-local"><input type="radio" name="mode" value="local" /><span><b>Dois no teclado</b><small>2 pessoas + até 2 bots</small></span></label>
                     </div>
                 </fieldset>
 
@@ -56,8 +56,18 @@
                     <div class="options row arenas"></div>
                 </fieldset>
 
+                <fieldset id="fs-count" class="group">
+                    <legend>Quantos bots?</legend>
+                    <div class="options row count">
+                        <label class="opt"><input type="radio" name="botCount" value="0" /><span><b>Nenhum</b><small>Só os dois jogadores</small></span></label>
+                        <label class="opt"><input type="radio" name="botCount" value="1" /><span><b>1 bot</b><small>Duelo</small></span></label>
+                        <label class="opt"><input type="radio" name="botCount" value="2" /><span><b>2 bots</b><small>Trio</small></span></label>
+                        <label class="opt"><input type="radio" name="botCount" value="3" /><span><b>3 bots</b><small>Arena cheia</small></span></label>
+                    </div>
+                </fieldset>
+
                 <fieldset id="fs-bots" class="group">
-                    <legend>Bots</legend>
+                    <legend>Nível dos bots</legend>
                     <div class="options row bots"></div>
                 </fieldset>
 

@@ -124,10 +124,11 @@ export class ArenaScene extends Phaser.Scene
             }
         }
 
-        // Marca discreta dos pontos de início.
-        g.spawns.forEach((sp, i) =>
+        // Marca discreta dos pontos de início em uso, na cor de cada lutador.
+        s.fighters.forEach((f) =>
         {
-            const style = SLOT_STYLES[i];
+            const sp = { x: f.x, y: f.y };
+            const style = SLOT_STYLES[f.slot];
             const ring = this.add.graphics().setDepth(1);
             ring.lineStyle(1, style.colorNum, 0.55);
             ring.strokeRect(sp.x * TILE + 1.5, sp.y * TILE + 1.5, TILE - 3, TILE - 3);
