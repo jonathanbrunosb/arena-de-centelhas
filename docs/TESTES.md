@@ -34,7 +34,7 @@ Simulação de 30 rodadas só com bots (nível Atentos) por arena — mostra que
 | Pátio das Lanternas | 9 / 20 | 84 s | 18 s |
 | Arquipélago das Marés | 10 / 20 | 78 s | 17 s | Também: `npm ci`, `npm run typecheck` e `npm run build` sem erros.
 
-## Navegador — `dist/` servido em `/arena-de-centelhas/` — 42/42 aprovados
+## Navegador — `dist/` servido em `/arena-de-centelhas/` — 54/54 aprovados (inclui tablet Android emulado, retrato e paisagem)
 
 | Perfil | Navegador | Tela (CSS px) | Tipo | Resultado |
 |---|---|---|---|---|

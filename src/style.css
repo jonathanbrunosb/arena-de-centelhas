@@ -229,6 +229,17 @@ html.touch #stage {
 }
 html.touch #pad { grid-area: pad; justify-self: start; align-self: center; }
 html.touch #bomb-btn { grid-area: bomb; justify-self: end; align-self: center; }
+
+@media (orientation: landscape) {
+    html.touch #stage {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-rows: minmax(0, 1fr);
+        grid-template-areas: 'pad arena bomb';
+        padding: 0 8px 4px;
+    }
+    html.touch #hint { display: none; }
+    html.touch #hud { padding: 4px 8px; }
+}
 #bomb-btn img { width: 74%; height: 74%; object-fit: cover; object-position: left center; pointer-events: none; -webkit-user-drag: none; }
 
 #pad {

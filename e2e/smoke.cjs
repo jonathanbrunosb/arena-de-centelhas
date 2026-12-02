@@ -251,7 +251,10 @@ async function mobile (browser, name, device)
         const r = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
         return { canvas: r('#arena-host canvas'), pad: r('#pad'), bomb: r('#bomb-btn'), vw: innerWidth, vh: innerHeight };
     });
-    const sides = geo2.pad.r <= geo2.canvas.l + 1 && geo2.bomb.l >= geo2.canvas.r - 1;
+    // Controles nas laterais E na mesma faixa vertical da arena; arena usando a altura disponível.
+    const sameRow = (a) => a.t < geo2.canvas.b && a.b > geo2.canvas.t;
+    const sides = geo2.pad.r <= geo2.canvas.l + 1 && geo2.bomb.l >= geo2.canvas.r - 1
+        && sameRow(geo2.pad) && sameRow(geo2.bomb) && geo2.canvas.h >= geo2.vh * 0.6;
     record(t.profile, 'paisagem: controles nas laterais', sides, JSON.stringify(geo2));
     const kept = after.phase === before.phase || after.phase === 'paused';
     record(t.profile, 'rotação preserva tempo, placar e posições', kept && after.timeLeftMs <= before.timeLeftMs && after.timeLeftMs > before.timeLeftMs - 2000 && after.fighters.length === 4,
@@ -288,6 +291,7 @@ async function mobile (browser, name, device)
         await localTwo(browser);
         await mobile(browser, 'iPhone 13 (emulado)', devices['iPhone 13']);
         await mobile(browser, 'Pixel 7 (emulado)', devices['Pixel 7']);
+        await mobile(browser, 'Tablet Android (emulado)', devices['Galaxy Tab S4']);
     }
     catch (e)
     {
