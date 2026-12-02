@@ -22,7 +22,8 @@ type Phase = 'idle' | 'countdown' | 'playing' | 'paused' | 'over';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 
-const DEFAULT_CONFIG: MatchConfig = { mode: 'solo', p1: 'ivo', p2: 'nacre', arena: 'ilha', bots: 'atento', botCount: 3, bestOf: 1 };
+/** Configuração de quem joga pela primeira vez: bots Calmos para a estreia não ser frustrante. */
+const DEFAULT_CONFIG: MatchConfig = { mode: 'solo', p1: 'ivo', p2: 'nacre', arena: 'ilha', bots: 'calmo', botCount: 3, bestOf: 1 };
 
 const REDUCED_MOTION = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -198,7 +199,7 @@ export class App
             p1: v('p1') ?? CHARACTERS[0].id,
             p2: v('p2') ?? CHARACTERS[1].id,
             arena: v('arena') ?? ARENAS[0].id,
-            bots: (v('bots') as Difficulty) ?? 'atento',
+            bots: (v('bots') as Difficulty) ?? 'calmo',
             botCount: Number(v('botCount') ?? 3),
             bestOf: (Number(v('bestOf') ?? 1) as BestOf),
         };
@@ -1181,6 +1182,7 @@ export class App
                     missingArt: this.game?.registry.get('missing-art') ?? null,
                     cameraZoom: this.game?.scene.getScene('arena')?.cameras?.main?.zoom ?? null,
                     fits: this.game?.registry.get('fits') ?? 0,
+                    reachCells: (this.game?.scene.getScene('arena') as unknown as { reachCells?: number } | undefined)?.reachCells ?? 0,
                     cameraFx: ((c) => !!c && (c.shakeEffect.isRunning || c.flashEffect.isRunning))(this.game?.scene.getScene('arena')?.cameras?.main),
                     daily: this.daily?.key ?? null,
                     series: this.series ? { bestOf: this.series.bestOf, wins: this.series.wins, played: this.series.played, champion: this.series.champion } : null,

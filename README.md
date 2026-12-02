@@ -56,6 +56,14 @@ sobra é preenchido pelo entorno do cenário (mar, floresta, gramado), nunca por
 A orientação é escolhida no início de cada rodada; girar o aparelho no meio da partida
 reenquadra a arena sem perder nada.
 
+### Alcance das esferas
+
+Cada esfera ativa marca no chão, em vermelho, as casas que o raio vai atingir. A marca
+segue a regra real do raio (para em rochas, quebra o primeiro bloco, atravessa água) e
+já conta os itens de alcance de quem soltou; fica mais forte conforme o pavio acaba.
+
+Na primeira visita, a partida começa com bots **Calmos**; a escolha fica salva depois.
+
 ### Controles
 
 | Dispositivo | Mover | Soltar esfera | Outros |

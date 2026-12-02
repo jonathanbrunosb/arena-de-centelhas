@@ -90,6 +90,9 @@ async function desktop (browser)
     record(t.profile, 'foco inicial em Jogar', focused === 'btn-play', focused);
     await page.keyboard.press('Enter');
     await page.waitForSelector('#scr-setup:not([hidden])');
+    // Primeira visita (sem preferências salvas): bots Calmos por padrão.
+    const firstLevel = await page.$eval('#setup-form input[name="bots"]:checked', (e) => e.value);
+    record(t.profile, 'primeira partida começa com bots Calmos', firstLevel === 'calmo', firstLevel);
     await page.keyboard.press('Enter'); // começa com o padrão (solo)
     await waitFor(page, (s) => s.phase === 'playing');
     await checkAssets(t);
@@ -118,6 +121,9 @@ async function desktop (browser)
     await sleep(50);
     s = await snap(page);
     record(t.profile, 'Espaço solta a esfera', s.bombs >= 1);
+    // O alcance da esfera aparece no chão (casa da esfera + braços da cruz).
+    record(t.profile, 'alcance da esfera marcado no chão', s.reachCells >= 3, `casas marcadas: ${s.reachCells}`);
+    await page.screenshot({ path: path.join(OUT, 'alcance-esfera.png') });
     // Fuga com setas (solo aceita as duas combinações).
     await page.keyboard.down('ArrowUp'); await sleep(260); await page.keyboard.up('ArrowUp');
     await page.keyboard.down('ArrowLeft'); await sleep(260); await page.keyboard.up('ArrowLeft');

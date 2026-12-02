@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import type { BlastAxis } from '../core/blast';
+import { blastCells, type BlastAxis } from '../core/blast';
 import { idx, tileAt } from '../core/grid';
 import { closingTimes, isMoving, settleAfterEnd, type Fighter, type ItemKind, type MatchEvent } from '../core/match';
 import { SLOT_STYLES, type SlotStyle } from '../content/characters';
@@ -103,6 +103,10 @@ export class ArenaScene extends Phaser.Scene
     private views: FighterView[] = [];
     private items = new Map<number, Phaser.GameObjects.Graphics>();
     private warn!: Phaser.GameObjects.Graphics;
+    /** Casas que cada esfera ativa vai atingir (alcance visível, inclusive com itens). */
+    private reach!: Phaser.GameObjects.Graphics;
+    /** Quantas casas o alcance está marcando agora (lido pelos testes). */
+    reachCells = 0;
     private clock = 0;
     /** Câmera lenta da última queda: fração da velocidade visual (1 = normal). */
     private slow = 1;
@@ -202,6 +206,8 @@ export class ArenaScene extends Phaser.Scene
         }
 
         this.warn = this.add.graphics().setDepth(depthFor(g.rows, 0));
+        // Abaixo de blocos, lutadores e esferas; acima do piso.
+        this.reach = this.add.graphics().setDepth(0.5);
         // A câmera lenta da rodada anterior não pode vazar para esta (o zoom vem de fitCamera).
         this.tweens.timeScale = 1;
         this.syncAll();
@@ -510,6 +516,7 @@ export class ArenaScene extends Phaser.Scene
 
         s.fighters.forEach((f, i) => this.syncFighter(f, this.views[i]));
         this.syncBombs();
+        this.syncReach();
         this.syncFlames();
         this.syncItems();
         this.syncWarning();
@@ -575,6 +582,44 @@ export class ArenaScene extends Phaser.Scene
         else if (f.facing === 'right') base = 6;
         else if (f.facing === 'left') { base = 6; flip = true; }
         v.sprite.setFrame(base + step).setFlipX(flip);
+    }
+
+    /**
+     * Alcance de cada esfera desenhado no chão: um véu fraco nas casas atingidas,
+     * que fica mais forte conforme o pavio acaba. Usa a mesma regra do raio
+     * (blastCells), então já conta itens de alcance, paredes, blocos e água.
+     */
+    private syncReach (): void
+    {
+        const s = this.session.state;
+        const g = this.reach;
+        g.clear();
+        this.reachCells = 0;
+        if (s.over || s.bombs.length === 0) return;
+        const fuse = s.rules.fuseMs;
+        const strength = new Map<number, { x: number; y: number; a: number }>();
+        for (const b of s.bombs)
+        {
+            const left = Math.max(0, b.fuseMs) / fuse;
+            const a = 0.3 + 0.3 * (1 - left);
+            for (const c of blastCells(s.grid, b).cells)
+            {
+                const k = idx(s.grid, c.x, c.y);
+                const prev = strength.get(k);
+                if (!prev || prev.a < a) strength.set(k, { x: c.x, y: c.y, a });
+            }
+        }
+        this.reachCells = strength.size;
+        for (const { x, y, a } of strength.values())
+        {
+            // Vermelho com moldura escura + borda clara: contrasta com areia, grama, mármore e água.
+            g.fillStyle(0xe0282e, a);
+            g.fillRect(x * TILE + 1, y * TILE + 1, TILE - 2, TILE - 2);
+            g.lineStyle(1, 0x2a0a10, 0.85);
+            g.strokeRect(x * TILE + 1, y * TILE + 1, TILE - 2, TILE - 2);
+            g.lineStyle(1, 0xffe08a, 0.95);
+            g.strokeRect(x * TILE + 2, y * TILE + 2, TILE - 4, TILE - 4);
+        }
     }
 
     private syncBombs (): void
