@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { blastCells, type BlastAxis } from '../core/blast';
+import { escapeHint } from '../core/bot';
 import { idx, tileAt } from '../core/grid';
 import { closingTimes, isMoving, settleAfterEnd, type Fighter, type ItemKind, type MatchEvent } from '../core/match';
 import { SLOT_STYLES, type SlotStyle } from '../content/characters';
@@ -107,6 +108,13 @@ export class ArenaScene extends Phaser.Scene
     private reach!: Phaser.GameObjects.Graphics;
     /** Quantas casas o alcance está marcando agora (lido pelos testes). */
     reachCells = 0;
+    /** Rota de fuga sugerida aos humanos que estão dentro de um alcance. */
+    private hint!: Phaser.GameObjects.Graphics;
+    /** Casas da dica de fuga desenhada agora (lido pelos testes). */
+    hintCells = 0;
+    /** Caminho da dica do jogador 1 (lido pelos testes). */
+    hintPath: { x: number; y: number }[] = [];
+    private hintAt = -1;
     private clock = 0;
     /** Câmera lenta da última queda: fração da velocidade visual (1 = normal). */
     private slow = 1;
@@ -208,6 +216,8 @@ export class ArenaScene extends Phaser.Scene
         this.warn = this.add.graphics().setDepth(depthFor(g.rows, 0));
         // Abaixo de blocos, lutadores e esferas; acima do piso.
         this.reach = this.add.graphics().setDepth(0.5);
+        // Acima do piso e do alcance, abaixo de blocos e lutadores.
+        this.hint = this.add.graphics().setDepth(0.6);
         // A câmera lenta da rodada anterior não pode vazar para esta (o zoom vem de fitCamera).
         this.tweens.timeScale = 1;
         this.syncAll();
@@ -517,6 +527,7 @@ export class ArenaScene extends Phaser.Scene
         s.fighters.forEach((f, i) => this.syncFighter(f, this.views[i]));
         this.syncBombs();
         this.syncReach();
+        this.syncHint();
         this.syncFlames();
         this.syncItems();
         this.syncWarning();
@@ -589,6 +600,52 @@ export class ArenaScene extends Phaser.Scene
      * que fica mais forte conforme o pavio acaba. Usa a mesma regra do raio
      * (blastCells), então já conta itens de alcance, paredes, blocos e água.
      */
+    /**
+     * Dica de fuga: quando um humano está dentro do alcance de alguma esfera,
+     * pontilha o caminho até a casa segura mais próxima e marca o destino.
+     * Recalcula a cada 100 ms (barato: busca em largura na grade).
+     */
+    private syncHint (): void
+    {
+        const s = this.session.state;
+        if (this.clock - this.hintAt < 100 && this.hintAt >= 0) return;
+        this.hintAt = this.clock;
+        const g = this.hint;
+        g.clear();
+        this.hintCells = 0;
+        this.hintPath = [];
+        if (s.over || s.bombs.length === 0) return;
+        for (const f of s.fighters)
+        {
+            if (f.kind !== 'human' || !f.alive) continue;
+            const path = escapeHint(s, f);
+            if (!path || path.length === 0) continue;
+            this.hintCells += path.length;
+            if (f.id === 0) this.hintPath = path;
+            const color = SLOT_STYLES[f.slot].colorNum;
+            const pts = [{ x: (f.tx + 0.5) * TILE, y: (f.ty + 0.5) * TILE }, ...path.map((c) => ({ x: (c.x + 0.5) * TILE, y: (c.y + 0.5) * TILE }))];
+            // Pontos pequenos ao longo do caminho.
+            for (let i = 1; i < pts.length; i++)
+            {
+                const a = pts[i - 1];
+                const b = pts[i];
+                for (let t = 0.25; t <= 1; t += 0.25)
+                {
+                    g.fillStyle(0x14101e, 0.9);
+                    g.fillCircle(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, 1.9);
+                    g.fillStyle(color, 1);
+                    g.fillCircle(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, 1.2);
+                }
+            }
+            // Destino: anel na cor do jogador.
+            const end = pts[pts.length - 1];
+            g.lineStyle(2, 0x14101e, 0.9);
+            g.strokeCircle(end.x, end.y, 5.5);
+            g.lineStyle(1.5, color, 1);
+            g.strokeCircle(end.x, end.y, 5.5);
+        }
+    }
+
     private syncReach (): void
     {
         const s = this.session.state;

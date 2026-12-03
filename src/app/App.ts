@@ -54,7 +54,7 @@ export class App
     private lastSecond = -1;
     /** Derrubadas por lutador na rodada atual (para o resultado). */
     private kills: number[] = [];
-    private lastHits = new Map<number, { cause: HitCause; by: number | null; revenge: boolean }>();
+    private lastHits = new Map<number, { cause: HitCause; by: number | null; revenge: boolean; chain: number; chainOwners: number[] }>();
     private stats: Stats = load('stats', { ...EMPTY_STATS });
     /** Desafio do dia em andamento (null = partida montada pelo jogador). */
     private daily: DailyChallenge | null = null;
@@ -701,7 +701,7 @@ export class App
                     break;
                 case 'eliminated':
                     this.sfx.play('out');
-                    this.lastHits.set(e.fighterId, { cause: e.cause, by: e.by, revenge: !!e.revenge });
+                    this.lastHits.set(e.fighterId, { cause: e.cause, by: e.by, revenge: !!e.revenge, chain: e.chain ?? 1, chainOwners: e.chainOwners ?? [] });
                     if (this.session?.state.fighters[e.fighterId]?.kind === 'human') this.rumbleFor(e.fighterId, 1, 1, 380);
                     this.fastForwardIfSpectating();
                     if (e.by !== null && e.by !== e.fighterId) this.kills[e.by] = (this.kills[e.by] ?? 0) + 1;
@@ -859,7 +859,14 @@ export class App
         if (!ev) return 'Atingido';
         if (ev.cause === 'closed') return 'Esmagado pela arena';
         if (ev.by === null) return 'Atingido';
-        if (ev.by === id) return 'Pela própria esfera';
+        // Reação em cadeia com esferas de mais de um lutador: a culpa é compartilhada.
+        const others = ev.chainOwners.filter((o) => o !== id);
+        if (ev.chain > 1 && others.length > 0)
+        {
+            const mine = ev.chainOwners.includes(id) ? ', a sua incluída' : '';
+            return `Na cadeia de ${ev.chain} esferas${mine}`;
+        }
+        if (ev.by === id) return ev.chain > 1 ? `Pelas próprias esferas (cadeia de ${ev.chain})` : 'Pela própria esfera';
         const o = session.state.fighters[ev.by];
         return `Por ${o.kind === 'human' ? o.name : characterById(o.characterId).name}${ev.revenge ? ' (vingança)' : ''}`;
     }
@@ -1182,6 +1189,8 @@ export class App
                     missingArt: this.game?.registry.get('missing-art') ?? null,
                     cameraZoom: this.game?.scene.getScene('arena')?.cameras?.main?.zoom ?? null,
                     fits: this.game?.registry.get('fits') ?? 0,
+                    hint: (this.game?.scene.getScene('arena') as unknown as { hintPath?: { x: number; y: number }[] } | undefined)?.hintPath ?? [],
+                    hintCells: (this.game?.scene.getScene('arena') as unknown as { hintCells?: number } | undefined)?.hintCells ?? 0,
                     reachCells: (this.game?.scene.getScene('arena') as unknown as { reachCells?: number } | undefined)?.reachCells ?? 0,
                     cameraFx: ((c) => !!c && (c.shakeEffect.isRunning || c.flashEffect.isRunning))(this.game?.scene.getScene('arena')?.cameras?.main),
                     daily: this.daily?.key ?? null,

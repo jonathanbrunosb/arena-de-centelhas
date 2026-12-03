@@ -123,10 +123,24 @@ async function desktop (browser)
     record(t.profile, 'Espaço solta a esfera', s.bombs >= 1);
     // O alcance da esfera aparece no chão (casa da esfera + braços da cruz).
     record(t.profile, 'alcance da esfera marcado no chão', s.reachCells >= 3, `casas marcadas: ${s.reachCells}`);
+    // Dentro do próprio alcance, a dica de fuga aponta a casa segura mais próxima.
+    record(t.profile, 'dica de fuga aparece dentro do alcance', s.hintCells >= 1, `casas no caminho: ${s.hintCells}`);
     await page.screenshot({ path: path.join(OUT, 'alcance-esfera.png') });
-    // Fuga com setas (solo aceita as duas combinações).
-    await page.keyboard.down('ArrowUp'); await sleep(260); await page.keyboard.up('ArrowUp');
-    await page.keyboard.down('ArrowLeft'); await sleep(260); await page.keyboard.up('ArrowLeft');
+    // Fuga seguindo a dica de fuga (setas: o solo aceita as duas combinações).
+    {
+        const keyFor = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
+        let cur = await snap(page);
+        for (let i = 0; i < 8 && cur.hint && cur.hint.length > 0 && cur.fighters[0].alive; i++)
+        {
+            const me = cur.fighters[0];
+            const nx = cur.hint[0];
+            const dir = nx.x > me.x ? 'right' : nx.x < me.x ? 'left' : nx.y > me.y ? 'down' : 'up';
+            await page.keyboard.down(keyFor[dir]); await sleep(240); await page.keyboard.up(keyFor[dir]);
+            cur = await snap(page);
+        }
+        record(t.profile, 'seguindo a dica o jogador sai do alcance (e a dica some)', cur.fighters[0].alive && cur.hintCells === 0, `casas: ${cur.hintCells} · vivo: ${cur.fighters[0].alive}`);
+        await sleep(2200); // a esfera explode longe do jogador
+    }
 
     // Pausa e retomada.
     await page.keyboard.press('Escape');

@@ -74,6 +74,10 @@ export interface Flame extends Cell {
     owner: number | null;
     /** O raio veio de uma esfera de vingança. */
     revenge?: boolean;
+    /** Quantas esferas detonaram juntas na reação em cadeia que causou o raio. */
+    chain?: number;
+    /** Donos das esferas dessa cadeia (sem repetição). */
+    chainOwners?: number[];
 }
 
 export type MatchResult =
@@ -90,7 +94,7 @@ export type MatchEvent =
     | { type: 'item-burned'; x: number; y: number }
     | { type: 'sudden-death' }
     | { type: 'cell-closed'; x: number; y: number }
-    | { type: 'eliminated'; fighterId: number; x: number; y: number; cause: HitCause; by: number | null; revenge?: boolean }
+    | { type: 'eliminated'; fighterId: number; x: number; y: number; cause: HitCause; by: number | null; revenge?: boolean; chain?: number; chainOwners?: number[] }
     | { type: 'ghost-joined'; fighterId: number }
     | { type: 'revenge-throw'; fighterId: number; bombId: number; fromX: number; fromY: number; x: number; y: number }
     | { type: 'match-over'; result: MatchResult };
@@ -555,13 +559,16 @@ export function stepMatch (s: MatchState, dtMs: number, inputs: readonly (Fighte
         s.bombs = s.bombs.filter((b) => !gone.has(b.id));
 
         const byId = new Map(res.detonated.map((b) => [b.id, b]));
+        // Cadeia: quantas esferas detonaram juntas e de quem eram (para o resultado explicar a queda).
+        const chain = res.detonated.length;
+        const chainOwners = [...new Set(res.detonated.map((b) => b.owner))];
         for (const c of res.cells)
         {
             const k = idx(s.grid, c.x, c.y);
             const prev = s.flames.get(k);
             const axis: BlastAxis = prev && prev.axis !== c.axis ? 'center' : c.axis;
             const src = c.bombId !== undefined ? byId.get(c.bombId) : undefined;
-            s.flames.set(k, { x: c.x, y: c.y, ms: s.rules.flameMs, axis, tip: c.tip && (!prev || prev.tip), owner: src?.owner ?? null, revenge: !!src?.thrown });
+            s.flames.set(k, { x: c.x, y: c.y, ms: s.rules.flameMs, axis, tip: c.tip && (!prev || prev.tip), owner: src?.owner ?? null, revenge: !!src?.thrown, chain, chainOwners });
         }
         events.push({ type: 'explosion', bombIds: res.detonated.map((b) => b.id), cells: res.cells });
 
@@ -617,7 +624,7 @@ export function stepMatch (s: MatchState, dtMs: number, inputs: readonly (Fighte
     {
         const c = occupiedCell(f);
         const fl = s.flames.get(idx(s.grid, c.x, c.y));
-        eliminate(s, f, c, 'blast', fl?.owner ?? null, events, !!fl?.revenge);
+        eliminate(s, f, c, 'blast', fl?.owner ?? null, events, !!fl?.revenge, fl?.chain ?? 1, fl?.chainOwners ?? []);
     }
 
     const result = decideResult(s);
@@ -631,7 +638,7 @@ export function stepMatch (s: MatchState, dtMs: number, inputs: readonly (Fighte
     return events;
 }
 
-function eliminate (s: MatchState, f: Fighter, c: Cell, cause: HitCause, by: number | null, events: MatchEvent[], revenge = false): void
+function eliminate (s: MatchState, f: Fighter, c: Cell, cause: HitCause, by: number | null, events: MatchEvent[], revenge = false, chain = 1, chainOwners: number[] = []): void
 {
     f.alive = false;
     f.hitCell = { x: c.x, y: c.y };
@@ -639,9 +646,10 @@ function eliminate (s: MatchState, f: Fighter, c: Cell, cause: HitCause, by: num
     f.x = f.tx = c.x;
     f.y = f.ty = c.y;
     f.progress = 0;
-    events.push(revenge
-        ? { type: 'eliminated', fighterId: f.id, x: c.x, y: c.y, cause, by, revenge }
-        : { type: 'eliminated', fighterId: f.id, x: c.x, y: c.y, cause, by });
+    const ev: Extract<MatchEvent, { type: 'eliminated' }> = { type: 'eliminated', fighterId: f.id, x: c.x, y: c.y, cause, by };
+    if (revenge) ev.revenge = true;
+    if (chain > 1) { ev.chain = chain; ev.chainOwners = chainOwners; }
+    events.push(ev);
 
     // Vingança: o humano volta como espírito na borda mais próxima de onde caiu.
     if (s.revenge && f.kind === 'human' && s.track.length > 0)

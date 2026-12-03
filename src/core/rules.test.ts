@@ -497,3 +497,31 @@ describe('vingança dos eliminados (dupla)', () =>
         expect(s.ghosts.get(0)!.cooldownMs).toBeLessThanOrEqual(0);
     });
 });
+
+describe('atribuição em reação em cadeia', () =>
+{
+    it('a queda registra o tamanho da cadeia e os donos de todas as esferas', () =>
+    {
+        const s = createMatch(OPEN, P(3));
+        const [f0, f1, f2] = s.fighters;
+        f0.x = f0.tx = 2; f0.y = f0.ty = 2;
+        f1.x = f1.tx = 7; f1.y = f1.ty = 1;
+        f2.x = f2.tx = 7; f2.y = f2.ty = 3;
+        addBomb(s, { x: 3, y: 2, fuseMs: 10, owner: 0 });
+        addBomb(s, { x: 5, y: 2, fuseMs: 1500, owner: 1 });
+        const events = stepFor(s, 50);
+        const out = events.find((e) => e.type === 'eliminated' && e.fighterId === 0);
+        expect(out && out.type === 'eliminated' ? out.chain : null).toBe(2);
+        expect(out && out.type === 'eliminated' ? [...(out.chainOwners ?? [])].sort() : null).toEqual([0, 1]);
+    });
+
+    it('sem cadeia, o evento não traz cadeia', () =>
+    {
+        const s = createMatch(OPEN, P(2));
+        s.fighters[0].x = s.fighters[0].tx = 2;
+        s.fighters[0].y = s.fighters[0].ty = 2;
+        addBomb(s, { x: 2, y: 2, fuseMs: 10, owner: 0 });
+        const out = stepFor(s, 50).find((e) => e.type === 'eliminated');
+        expect(out && out.type === 'eliminated' ? out.chain : 'x').toBeUndefined();
+    });
+});

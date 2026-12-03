@@ -80,3 +80,36 @@ describe('bot', () =>
         expect(r.state.fighters[0].alive).toBe(true);
     });
 });
+
+describe('dica de fuga para humanos', () =>
+{
+    it('aponta uma casa fora do alcance quando o jogador está dentro dele', async () =>
+    {
+        const { escapeHint } = await import('./bot');
+        const { createMatch } = await import('./match');
+        const s = createMatch(OPEN, [
+            { characterId: 'ivo', name: 'Você', kind: 'human' },
+            { characterId: 'nacre', name: 'Bot', kind: 'bot' },
+        ]);
+        const me = s.fighters[0];
+        me.x = me.tx = 3; me.y = me.ty = 3;
+        const bomb = addBomb(s, { x: 3, y: 3, owner: 0, passers: [0] });
+        const path = escapeHint(s, me)!;
+        expect(path.length).toBeGreaterThan(0);
+        const end = path[path.length - 1];
+        const danger = blastCells(s.grid, bomb).cells;
+        expect(danger.some((c) => c.x === end.x && c.y === end.y)).toBe(false);
+    });
+
+    it('não mostra nada quando o jogador já está seguro', async () =>
+    {
+        const { escapeHint } = await import('./bot');
+        const { createMatch } = await import('./match');
+        const s = createMatch(OPEN, [
+            { characterId: 'ivo', name: 'Você', kind: 'human' },
+            { characterId: 'nacre', name: 'Bot', kind: 'bot' },
+        ]);
+        addBomb(s, { x: 7, y: 5, owner: 1 });
+        expect(escapeHint(s, s.fighters[0])).toBeNull();
+    });
+});

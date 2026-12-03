@@ -334,6 +334,22 @@ export function botThink (s: MatchState, brain: BotBrain): void
     }
 }
 
+/**
+ * Rota até a casa segura mais próxima para quem está dentro do alcance de alguma
+ * esfera agora (dica de fuga para humanos). Usa a mesma conta de perigo dos bots.
+ * Devolve null se a casa atual já é segura ou se não há fuga possível.
+ */
+export function escapeHint (s: MatchState, f: Fighter): Cell[] | null
+{
+    if (!f.alive || s.over || s.bombs.length === 0) return null;
+    const danger = dangerMap(s);
+    const reach = explore(s, f, danger, 0);
+    const k0 = idx(s.grid, reach.origin.x, reach.origin.y);
+    if (isSafe(danger, k0)) return null;
+    const target = nearestSafe(reach, danger);
+    return target === undefined || target === k0 ? null : pathTo(s, reach, target);
+}
+
 /** Rota até uma casa segura supondo uma esfera solta agora na casa atual. */
 export function findEscapeAfterBomb (s: MatchState, me: Fighter, marginMs: number, rng?: Rng): Cell[] | null
 {
