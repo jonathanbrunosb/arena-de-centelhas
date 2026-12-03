@@ -100,6 +100,25 @@ export function rotateMapText (text: string): string
     return out.join('\n');
 }
 
+/**
+ * Alarga a matriz para telas largas: insere `pairs` pares de colunas em cada ala,
+ * copiando as colunas 3–4 (à esquerda, depois da coluna 4) e o espelho delas
+ * (à direita, antes da coluna cols − 5). Preserva o padrão de pilares, os inícios
+ * e o centro da arena. 15 colunas + 1 par por lado = 19; + 2 pares = 23.
+ */
+export function widenMapText (text: string, pairs: number): string
+{
+    const lines = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 0 && !l.startsWith(';'));
+    if (pairs <= 0) return lines.join('\n');
+    const cols = lines[0]?.length ?? 0;
+    return lines.map((row) =>
+    {
+        const left = row.slice(3, 5).repeat(pairs);
+        const right = row.slice(cols - 5, cols - 3).repeat(pairs);
+        return row.slice(0, 5) + left + row.slice(5, cols - 5) + right + row.slice(cols - 5);
+    }).join('\n');
+}
+
 export function cloneGrid (g: ArenaGrid): ArenaGrid
 {
     return { ...g, tiles: g.tiles.slice(), glyphs: g.glyphs.slice(), spawns: g.spawns.map((c) => ({ ...c })) };

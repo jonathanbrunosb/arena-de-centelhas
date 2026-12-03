@@ -194,3 +194,10 @@ erros no console. Rodadas solo completas nas quatro arenas, sem erros e sem arte
 
 Para repetir: `npm run build` com `BASE_PATH=/arena-de-centelhas`, `npm run preview` e
 `node e2e/smoke.cjs http://localhost:4173/arena-de-centelhas/` (as capturas vão para `e2e/shots/`).
+
+## Arena alargada para telas largas
+
+As quatro arenas também são validadas com 19 e 23 colunas (inícios, saídas livres, fuga,
+conexão e rodadas só com bots no tempo). Em 100 rodadas só com bots (4 arenas × 25):
+15 colunas — 64 vitórias / 30 empates por tempo, 1ª queda em 25 s; 23 colunas — 74 / 23,
+1ª queda em 32 s.

@@ -44,7 +44,7 @@ export class Session
      * `rosterSeed` fixa o sorteio dos bots (numa série, os mesmos adversários em
      * todas as rodadas); sem ele, a escalação usa a semente da rodada.
      */
-    constructor (readonly config: MatchConfig, private readonly input: InputHub, seed: number, readonly vertical = false, rosterSeed?: number)
+    constructor (readonly config: MatchConfig, private readonly input: InputHub, seed: number, readonly vertical = false, rosterSeed?: number, readonly cols?: number)
     {
         this.humans = config.mode === 'local' ? 2 : 1;
         const picked = config.mode === 'local' ? [config.p1, config.p2] : [config.p1];
@@ -72,7 +72,7 @@ export class Session
             };
         });
 
-        this.runner = createRunner(arenaGrid(config.arena, vertical), participants, {
+        this.runner = createRunner(arenaGrid(config.arena, vertical, cols), participants, {
             seed,
             difficulty: config.bots,
             // Numa série a rodada vai até o fim: alguém precisa levar o ponto.

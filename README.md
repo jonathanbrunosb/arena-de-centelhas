@@ -53,7 +53,9 @@ A arena se adapta ao aparelho: o canvas ocupa toda a área de jogo e a grade apa
 maior tamanho possível. Em telas em pé (celular, tablet na vertical) a arena gira 90° e
 vira 11 × 15 (mesmo mapa, mesmas rotas); deitada ou no computador, 15 × 11. O espaço que
 sobra é preenchido pelo entorno do cenário (mar, floresta, gramado), nunca por faixas.
-A orientação é escolhida no início de cada rodada; girar o aparelho no meio da partida
+Em telas largas (computador, notebook), a arena deitada ganha colunas nas alas:
+19 ou 23 em vez de 15, com o mesmo padrão de pilares, os mesmos inícios nos cantos e o
+mesmo centro. Assim ela ocupa a largura sem encolher as casas. A orientação é escolhida no início de cada rodada; girar o aparelho no meio da partida
 reenquadra a arena sem perder nada.
 
 ### Alcance das esferas

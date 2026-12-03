@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { DIFFICULTIES, type Difficulty } from '../core/bot';
 import type { Dir } from '../core/types';
 import type { Fighter, HitCause, MatchEvent, MatchResult } from '../core/match';
-import { ARENAS, arenaById, arenaGrid, prefersVertical } from '../content/arenas';
+import { ARENAS, arenaById, arenaGrid, chooseLayout } from '../content/arenas';
 import { CHARACTERS, SLOT_STYLES, characterById } from '../content/characters';
 import { BASE_URL } from '../game/assets';
 import { Attract } from './attract';
@@ -596,7 +596,8 @@ export class App
         const bestOf = this.daily ? 1 : (config.bestOf ?? 1);
         if (bestOf === 1) this.series = null;
         const rosterSeed = bestOf > 1 ? this.series?.rosterSeed ?? ((Math.random() * 2 ** 32) >>> 0) : undefined;
-        const session = new Session(config, this.input, seed, prefersVertical(area.width, area.height), rosterSeed);
+        const layout = chooseLayout(area.width, area.height);
+        const session = new Session(config, this.input, seed, layout.vertical, rosterSeed, layout.cols);
         if (bestOf > 1 && !this.series) this.series = createSeries(bestOf as BestOf, session.state.fighters.length, rosterSeed!);
         session.speed = this.speed;
         session.onEvents = (ev) => this.onEvents(ev);

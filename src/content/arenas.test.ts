@@ -5,7 +5,7 @@ import { idx, isWalkable, tileAt, type ArenaGrid } from '../core/grid';
 import { RULES, msPerTile } from '../core/rules';
 import { createRunner } from '../core/runner';
 import { DIRS, DIR_VEC, type Cell } from '../core/types';
-import { ARENAS, arenaGrid, prefersVertical } from './arenas';
+import { ARENAS, arenaGrid, chooseLayout, prefersVertical } from './arenas';
 import { CHARACTERS } from './characters';
 
 function neighbors (c: Cell): Cell[]
@@ -33,13 +33,13 @@ function bfs (g: ArenaGrid, from: Cell, passable: (c: Cell) => boolean): Map<num
     return dist;
 }
 
-describe.each(ARENAS.flatMap((a) => [[a.id, false], [a.id, true]] as const))('arena %s (em pé: %s)', (id, vertical) =>
+describe.each(ARENAS.flatMap((a) => [[a.id, false, 15], [a.id, true, 15], [a.id, false, 19], [a.id, false, 23]] as const))('arena %s (em pé: %s, colunas: %i)', (id, vertical, cols) =>
 {
-    const g = arenaGrid(id, vertical);
+    const g = arenaGrid(id, vertical, cols);
 
     it('tem o tamanho certo, moldura fechada e quatro inícios em piso', () =>
     {
-        expect(g.cols).toBe(vertical ? RULES.rows : RULES.cols);
+        expect(g.cols).toBe(vertical ? RULES.rows : cols);
         expect(g.rows).toBe(vertical ? RULES.cols : RULES.rows);
         for (let x = 0; x < g.cols; x++)
         {
@@ -251,5 +251,36 @@ describe('arena em pé', () =>
         expect(prefersVertical(798, 652)).toBe(false);  // tablet deitado
         expect(prefersVertical(1366, 571)).toBe(false); // notebook
         expect(prefersVertical(366, 356)).toBe(false);  // área quase quadrada
+    });
+});
+
+describe('arena alargada para telas largas', () =>
+{
+    it('19 e 23 colunas: mesmos inícios nos cantos, mesmo centro e simetria preservada', () =>
+    {
+        for (const a of ARENAS)
+        {
+            const base = arenaGrid(a.id);
+            for (const cols of [19, 23])
+            {
+                const g = arenaGrid(a.id, false, cols);
+                const extra = (cols - 15) / 2;
+                expect(g.spawns.map((c) => `${c.x},${c.y}`)).toEqual([`1,1`, `${cols - 2},1`, `1,9`, `${cols - 2},9`]);
+                // O centro (coluna 7 do mapa original) vira a coluna 7 + extra.
+                for (let y = 0; y < g.rows; y++) expect(tileAt(g, 7 + extra, y), `${a.id} ${cols} centro y=${y}`).toBe(tileAt(base, 7, y));
+                const count = (t: string) => g.tiles.filter((v) => v === t).length;
+                expect(count('wall') + count('block') + count('floor') + count('water')).toBe(cols * 11);
+            }
+        }
+    });
+
+    it('escolhe a largura pela proporção da tela', () =>
+    {
+        expect(chooseLayout(1902, 880)).toEqual({ vertical: false, cols: 23 }); // monitor largo
+        expect(chooseLayout(1366, 571)).toEqual({ vertical: false, cols: 23 }); // notebook
+        expect(chooseLayout(1920, 970).cols).toBeGreaterThanOrEqual(19);        // Full HD
+        expect(chooseLayout(798, 652)).toEqual({ vertical: false, cols: 15 });  // tablet deitado
+        expect(chooseLayout(550, 352)).toEqual({ vertical: false, cols: 15 });  // celular deitado (casas não encolhem)
+        expect(chooseLayout(390, 530).vertical).toBe(true);                     // celular em pé
     });
 });
