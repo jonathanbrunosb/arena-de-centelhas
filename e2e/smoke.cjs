@@ -123,7 +123,8 @@ async function desktop (browser)
     record(t.profile, 'Espaço solta a esfera', s.bombs >= 1);
     // O alcance da esfera aparece no chão (casa da esfera + braços da cruz).
     record(t.profile, 'alcance da esfera marcado no chão', s.reachCells >= 3, `casas marcadas: ${s.reachCells}`);
-    // Dentro do próprio alcance, a dica de fuga aponta a casa segura mais próxima.
+    // Dentro do próprio alcance, a dica de fuga aponta uma casa segura (recalculada a cada 100 ms).
+    for (let i = 0; i < 10 && s.hintCells === 0; i++) { await sleep(50); s = await snap(page); }
     record(t.profile, 'dica de fuga aparece dentro do alcance', s.hintCells >= 1, `casas no caminho: ${s.hintCells}`);
     await page.screenshot({ path: path.join(OUT, 'alcance-esfera.png') });
     // Fuga seguindo a dica de fuga (setas: o solo aceita as duas combinações).
@@ -518,7 +519,8 @@ async function bestOfThree (browser)
 
     let r = r1;
     let rounds = 1;
-    while (rounds < 6)
+    // Empates não contam ponto: dá margem para a série terminar mesmo com várias rodadas empatadas.
+    while (rounds < 14)
     {
         await page.click('#btn-rematch');
         r = await waitFor(page, (x) => x.phase === 'playing');
