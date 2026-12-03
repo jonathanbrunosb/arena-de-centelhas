@@ -29,7 +29,7 @@ export interface Rules {
     cornerAssist: number;
     /** Chance (0 a 1) de um bloco destruído revelar um item. 0 desliga os itens. */
     itemChance: number;
-    /** Alcance máximo do raio com itens. */
+    /** Alcance máximo do raio com itens (base 2 + no máximo 2 itens: evita uma esfera que cobre o mapa todo). */
     maxRange: number;
     /** Limite de esferas ativas com itens. */
     maxBombsCap: number;
@@ -68,8 +68,8 @@ export const RULES: Readonly<Rules> = Object.freeze({
     stepMs: 1000 / 60,
     cornerAssist: 0.25,
     itemChance: 0.3,
-    maxRange: 5,
-    maxBombsCap: 4,
+    maxRange: 4,
+    maxBombsCap: 3,
     speedStep: 0.5,
     maxSpeed: 6,
     suddenDeathMs: 30_000,

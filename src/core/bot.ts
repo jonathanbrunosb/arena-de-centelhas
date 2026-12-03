@@ -346,8 +346,46 @@ export function escapeHint (s: MatchState, f: Fighter): Cell[] | null
     const reach = explore(s, f, danger, 0);
     const k0 = idx(s.grid, reach.origin.x, reach.origin.y);
     if (isSafe(danger, k0)) return null;
-    const target = nearestSafe(reach, danger);
+    const target = safestRefuge(s, f, reach, danger);
     return target === undefined || target === k0 ? null : pathTo(s, reach, target);
+}
+
+/**
+ * Melhor casa segura para um humano fugir: perto, mas longe dos adversários (que
+ * podem soltar uma esfera nova ali) e com saídas (não um beco). Custo = distância
+ * + penalidade por adversário a até 2 casas + penalidade por beco.
+ */
+function safestRefuge (s: MatchState, f: Fighter, reach: Reach, danger: DangerMap): number | undefined
+{
+    const g = s.grid;
+    const foes = s.fighters.filter((o) => o.alive && o.id !== f.id).map(occupiedCell);
+    let best: number | undefined;
+    let bestCost = Infinity;
+    for (const k of reach.order)
+    {
+        if (!isSafe(danger, k)) continue;
+        const d = reach.dist[k];
+        if (d > 8) break; // reach.order é por distância: além disso não compensa
+        const x = k % g.cols;
+        const y = (k - x) / g.cols;
+        let cost = d;
+        for (const e of foes)
+        {
+            const m = Math.abs(e.x - x) + Math.abs(e.y - y);
+            if (m <= 2) cost += (3 - m) * 2.5;
+        }
+        let exits = 0;
+        for (const dir of DIRS)
+        {
+            const v = DIR_VEC[dir];
+            const nx = x + v.x;
+            const ny = y + v.y;
+            if (inBounds(g, nx, ny) && isWalkable(tileAt(g, nx, ny)) && !bombAt(s, nx, ny)) exits++;
+        }
+        if (exits <= 1) cost += 2;
+        if (cost < bestCost) { bestCost = cost; best = k; }
+    }
+    return best;
 }
 
 /** Rota até uma casa segura supondo uma esfera solta agora na casa atual. */

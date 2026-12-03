@@ -65,7 +65,8 @@ segue a regra real do raio (para em rochas, quebra o primeiro bloco, atravessa �
 já conta os itens de alcance de quem soltou; fica mais forte conforme o pavio acaba.
 
 Quando você está dentro do alcance de uma esfera (sua ou de outro), um caminho pontilhado
-na sua cor leva até a casa segura mais próxima, marcada com um anel. Ele some quando você
+na sua cor leva até uma casa segura próxima, marcada com um anel. A dica evita casas coladas
+em adversários e becos sem saída. Ele some quando você
 está a salvo.
 
 Na primeira visita, a partida começa com bots **Calmos**; a escolha fica salva depois.

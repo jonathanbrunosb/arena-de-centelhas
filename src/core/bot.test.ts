@@ -113,3 +113,34 @@ describe('dica de fuga para humanos', () =>
         expect(escapeHint(s, s.fighters[0])).toBeNull();
     });
 });
+
+describe('dica de fuga evita adversários', () =>
+{
+    it('não manda para a saída mais curta quando ela fica colada num adversário', async () =>
+    {
+        const { escapeHint } = await import('./bot');
+        const { createMatch } = await import('./match');
+        // Esfera em (3,1), alcance 2: raio cobre (1..5,1) e (3,2),(3,3).
+        // Saída mais curta: (2,2) — 2 passos, ao lado do bot em (1,2).
+        // Saída livre: (6,1) — 3 passos, longe do bot.
+        const g = grid(
+            '#########',
+            '#1......#',
+            '#..#.####',
+            '#2.#3#4##',
+            '#########',
+        );
+        const s = createMatch(g, [
+            { characterId: 'ivo', name: 'Você', kind: 'human' },
+            { characterId: 'nacre', name: 'Bot', kind: 'bot' },
+        ]);
+        const me = s.fighters[0];
+        me.x = me.tx = 3; me.y = me.ty = 1;
+        const bot = s.fighters[1];
+        bot.x = bot.tx = 1; bot.y = bot.ty = 2;
+        addBomb(s, { x: 3, y: 1, owner: 0, passers: [0], range: 2 });
+        const path = escapeHint(s, me)!;
+        const end = path[path.length - 1];
+        expect(Math.abs(end.x - bot.x) + Math.abs(end.y - bot.y), `destino ${end.x},${end.y}`).toBeGreaterThan(2);
+    });
+});
